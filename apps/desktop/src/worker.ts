@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import {
+	buildConfiguredAgentToolDescriptors,
 	ClineCore,
 	type CoreSessionConfig,
 	CoreSessionService,
@@ -32,6 +33,7 @@ import { browserActionSchema } from "./browser-contracts";
 import type { Permissions, RunInput, WorkerEvent } from "./contracts";
 import { restartSeed } from "./history";
 import { guardHostLifetime } from "./host-lifetime";
+import { loadDesktopContext, selectedAgentPrompt } from "./loaded-context";
 import { connectServers } from "./mcp";
 import { mcpSecretValues } from "./mcp-contracts";
 import { prCreateSchema } from "./pr-contracts";
@@ -62,7 +64,7 @@ export function policies(p: Permissions): Record<string, ToolPolicy> {
 		background_command_output: { enabled: true, autoApprove: true },
 		stop_background_command: { enabled: true, autoApprove: p.commands },
 		ask_question: { enabled: true, autoApprove: true },
-		skills: { enabled: false },
+		skills: { enabled: true, autoApprove: p.read },
 	};
 }
 
@@ -203,6 +205,7 @@ async function run(input: RunInput) {
 	};
 	let store: SqliteSessionStore | undefined;
 	let finishReason: string | undefined;
+	let context: Awaited<ReturnType<typeof loadDesktopContext>> | undefined;
 	try {
 		const cwd = task.cwd;
 		if (!cwd) throw new Error("The task has no working folder.");
@@ -219,9 +222,11 @@ async function run(input: RunInput) {
 			);
 		if (cancelled) throw new Error("Cancelled.");
 		mcp = await connectServers(servers, cwd);
+		await mkdir(directory, { recursive: true });
+		context = await loadDesktopContext(cwd);
+		send({ type: "context", context: context.snapshot });
 		for (const key of Object.keys(process.env))
 			if (key.startsWith("CLINE_")) delete process.env[key];
-		await mkdir(directory, { recursive: true });
 		process.env.CLINE_JS_RUNTIME_PATH = process.execPath;
 		setHomeDir(join(directory, "home"));
 		setClineDir(join(directory, "engine"));
@@ -353,6 +358,7 @@ async function run(input: RunInput) {
 				send({ type: "activity", text: `Tool: ${item.toolName}` });
 		});
 		const config: CoreSessionConfig = {
+			configuredAgents: context.configs,
 			sessionId,
 			providerId: "pliny",
 			modelId: task.model,
@@ -393,6 +399,11 @@ async function run(input: RunInput) {
 					: undefined,
 			systemPrompt: `${getClineDefaultSystemPrompt({ ide: "PlinyCode Desktop", mode: "act", workspaceRoot: cwd, workspaceName: task.title, platform: process.platform, planModeSwitchTool: false })}\nYou are running a PlinyCode desktop task. ${workspacePrompt(task)} Follow repository instructions to prepare builds. Ask only when the answer materially affects the result. Never claim an action succeeded without evidence. Only commit, push or create a pull request when the user requests it. Do not apply worktree changes to the original checkout without an explicit request. If this conversation was interrupted, inspect recorded tool results and current state before continuing; never assume an uncertain external operation failed and repeat it blindly.`,
 		};
+		config.systemPrompt = selectedAgentPrompt(
+			context,
+			task.agent,
+			config.systemPrompt as string,
+		);
 		let initialMessages = await core.readMessages(sessionId);
 		if (!initialMessages.length && task.engineSessionId)
 			initialMessages = await restartSeed(directory, sessionId);
@@ -414,13 +425,24 @@ async function run(input: RunInput) {
 			toolPolicies: {
 				...policies(task.permissions),
 				...Object.fromEntries(
+					buildConfiguredAgentToolDescriptors(context.configs).map(
+						({ toolName }) => [
+							toolName,
+							{ enabled: true, autoApprove: task.permissions.subagents },
+						],
+					),
+				),
+				...Object.fromEntries(
 					mcp.tools.map((tool) => [
 						tool.name,
 						{ enabled: true, autoApprove: task.permissions.mcp },
 					]),
 				),
 			},
-			localRuntime: { configExtensions: ["rules"] },
+			localRuntime: {
+				configExtensions: ["rules", "skills"],
+				userInstructionService: context.service,
+			},
 		});
 		if (cancelled) throw new Error("Cancelled.");
 		const turn = core.send({ sessionId, prompt: input.prompt });
@@ -462,6 +484,7 @@ async function run(input: RunInput) {
 	} finally {
 		acceptSteering = false;
 		await core?.dispose().catch(() => {});
+		context?.service.stop();
 		await mcp?.close().catch(() => {});
 		await store?.close();
 		const text = stream.flush();
