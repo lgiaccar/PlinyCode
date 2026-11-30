@@ -76,6 +76,7 @@ export class TaskManager {
 	readonly commands: BackgroundCommands;
 	readonly running = new Map<string, Running>();
 	private queue = new Map<string, { prompt: string; cached: boolean }>();
+	private cancellations = new Map<string, Promise<void>>();
 	private closing = false;
 	private probes = new Set<ChildProcessWithoutNullStreams>();
 	private flushTimer?: ReturnType<typeof setTimeout>;
@@ -190,22 +191,27 @@ export class TaskManager {
 			typeof path === "string" ? [path] : path,
 		);
 		const canonical = folders[0];
-		const existing = this.store.state.projects.find((project) => {
-			const roots = projectFolders(project);
-			return (
-				roots.length === folders.length &&
-				roots.every(
-					(root, index) =>
-						overlaps(root, folders[index]) &&
-						root.length === folders[index].length,
-				)
-			);
-		});
+		const findExisting = () =>
+			this.store.state.projects.find((project) => {
+				const roots = projectFolders(project);
+				return (
+					roots.length === folders.length &&
+					roots.every(
+						(root, index) =>
+							overlaps(root, folders[index]) &&
+							root.length === folders[index].length,
+					)
+				);
+			});
+		const existing = findExisting();
 		if (existing) return existing;
 		const gitProject = await isGit(canonical);
 		const remotes = gitProject
 			? (await git(canonical, ["remote"])).split(/\r?\n/).filter(Boolean)
 			: [];
+		// Recheck after asynchronous probes so concurrent additions share one entry.
+		const addedWhileProbing = findExisting();
+		if (addedWhileProbing) return addedWhileProbing;
 		const project: Project = {
 			id: randomUUID(),
 			name: basename(canonical),
@@ -286,6 +292,7 @@ export class TaskManager {
 		const task = this.task(id);
 		if (
 			this.closing ||
+			this.cancellations.has(id) ||
 			active(task) ||
 			this.running.has(id) ||
 			this.external.has(id) ||
@@ -364,6 +371,10 @@ export class TaskManager {
 	) {
 		if (this.closing) throw new Error("PlinyCode is closing.");
 		const task = this.task(id);
+		if (this.cancellations.has(id))
+			throw new Error(
+				"This task is stopping. Keep your draft and retry after it stops.",
+			);
 		if (this.external.has(id))
 			throw new Error("Wait for this task's operation to finish.");
 		if ((active(task) || this.running.has(id)) && delivery) {
@@ -471,7 +482,9 @@ export class TaskManager {
 			this.running.set(id, run);
 			task.status = "preparing";
 			run.settled = this.execute(task, request, run).finally(() => {
-				this.running.delete(id);
+				// Cancellation also reaps background commands; keep its write lease
+				// until cancelTask has finished all cleanup, even if the agent exits first.
+				if (!run.controller.signal.aborted) this.running.delete(id);
 				if (task.status === "completed" && !this.closing) {
 					const next = task.pendingMessages?.find(
 						(item) => item.status === "queued",
@@ -738,7 +751,16 @@ export class TaskManager {
 		task.status = "running";
 		this.changed();
 	}
-	async cancel(id: string) {
+	cancel(id: string): Promise<void> {
+		const existing = this.cancellations.get(id);
+		if (existing) return existing;
+		const operation = this.cancelTask(id).finally(() => {
+			this.cancellations.delete(id);
+		});
+		this.cancellations.set(id, operation);
+		return operation;
+	}
+	private async cancelTask(id: string) {
 		const task = this.task(id),
 			run = this.running.get(id);
 		this.queue.delete(id);
@@ -756,6 +778,7 @@ export class TaskManager {
 				await stopTree(run.child);
 			}
 			await run.settled;
+			this.running.delete(id);
 		}
 		task.status = "cancelled";
 		delete task.input;
