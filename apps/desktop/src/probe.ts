@@ -1,12 +1,29 @@
 import { createInterface } from "node:readline";
 import { redact } from "@plinycode/shared/node";
 import { guardHostLifetime } from "./host-lifetime";
+import { loadDesktopContext } from "./loaded-context";
 import { connectServers } from "./mcp";
 import { type ConnectedMcpServer, mcpSecretValues } from "./mcp-contracts";
 
 const reader = createInterface({ input: process.stdin });
 guardHostLifetime(reader);
 reader.once("line", async (line) => {
+	const request = JSON.parse(line);
+	if (request.type === "context") {
+		try {
+			const context = await loadDesktopContext(request.cwd);
+			try {
+				process.stdout.write(
+					`${JSON.stringify({ context: context.snapshot })}\n`,
+				);
+			} finally {
+				context.service.stop();
+			}
+		} catch (error) {
+			process.stdout.write(`${JSON.stringify({ error: String(error) })}\n`);
+		}
+		return;
+	}
 	const input = JSON.parse(line) as { server: ConnectedMcpServer; cwd: string };
 	try {
 		const connected = await connectServers(

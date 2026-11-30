@@ -1,6 +1,7 @@
 import type { NextPromptResult } from "@plinycode/shared";
 import { z } from "zod";
 import type { BrowserAction, BrowserStatus } from "./browser-contracts";
+import type { DesktopContext } from "./context-contracts";
 import type { UpdateStatus } from "./desktop-update";
 import {
 	type EmbeddedBrowserState,
@@ -85,6 +86,9 @@ export interface PendingMessage {
 	status: "queued" | "sending" | "held";
 }
 export interface Task {
+	/** Loader-unique agent name, portable between a project and its worktree. */
+	agent?: string;
+	loadedContext?: DesktopContext;
 	/** Snapshot at creation: changing a project never retargets an existing chat. */
 	folders?: string[];
 	pendingMessages?: PendingMessage[];
@@ -148,6 +152,12 @@ export const freshState = (): State => ({
 export const active = (task: Task) =>
 	["preparing", "queued", "running", "needs_input"].includes(task.status);
 export const actionSchema = z.discriminatedUnion("type", [
+	z.object({ type: z.literal("loadContext"), id: z.string().uuid() }),
+	z.object({
+		type: z.literal("selectAgent"),
+		id: z.string().uuid(),
+		agent: z.string().min(1).max(500).optional(),
+	}),
 	z.object({ type: z.literal("openLink"), url: z.string().max(8192) }),
 	z.object({ type: z.literal("loadDrafts") }),
 	z.object({
@@ -286,6 +296,7 @@ export interface DesktopApi {
 	): Promise<void>;
 	invoke(action: Action): Promise<{
 		state: State;
+		context?: DesktopContext;
 		drafts?: Record<string, { text: string; revision: number }>;
 		selectedTask?: string;
 		diff?: string;
@@ -318,6 +329,7 @@ export interface RunInput {
 	mcpServers?: ConnectedMcpServer[];
 }
 export type WorkerEvent =
+	| { type: "context"; context: DesktopContext }
 	| { type: "ready" }
 	| { type: "steering"; id: string; status: "received" | "deferred" }
 	| {

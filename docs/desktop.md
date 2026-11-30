@@ -5,6 +5,32 @@ provides a Windows and Ubuntu x64 desktop shell with projects, saved chats, a de
 engine worker, permissions and worktrees. It is not the complete desktop release
 described in the [implementation plan](desktop-plan.md).
 
+## Agents, skills and rules
+
+The prompt's **Agents, skills & rules** button lists the custom agents, skills
+and rules discovered by the shared engine, including their source paths, workspace
+or global scope, disabled skills/rules, skill warnings and invalid agent files.
+Before a run it previews the next message's context; during a run it shows the
+context reported by that task's worker. **Refresh** rescans files, and returning
+to the window refreshes the preview automatically. Skill bodies are read on demand;
+the list does not mean every skill has been invoked.
+
+Select a custom agent from the **Agent** picker above the prompt, or choose
+**Generic Agent** for the default instructions. The choice is saved per chat,
+survives reopening and worktree creation, and can be changed between runs.
+Like the extension's conversation picker, this applies the agent's instructions
+while retaining the conversation's model and permission settings. A missing or
+invalid selected agent stops the next run with an error instead of silently
+falling back to the generic agent.
+
+Discovery uses the primary task folder (the task worktree after preparation)
+and the shared engine's global instruction locations, including `~/.cline/agents`,
+`~/.cline/skills`, `~/.agents/skills` and global rules. Repository agents under
+`.cline/agents`, `.github/agents` and `.claude/agents` use the same parsing and
+name precedence as the extension. Secondary project folders are read as needed
+by the agent. Skills use the Read files permission; delegation to configured
+agents uses the Delegate permission. This panel does not enable plugin execution.
+
 ## Windows one-click installer
 
 Download `PlinyCode-Desktop-Setup-0.1.10-x64.exe` from the

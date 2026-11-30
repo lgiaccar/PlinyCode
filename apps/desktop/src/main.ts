@@ -19,6 +19,7 @@ import {
 	shell,
 } from "electron";
 import type { BrowserStatus } from "./browser-contracts";
+import type { DesktopContext } from "./context-contracts";
 import { actionSchema, active } from "./contracts";
 import type { DesktopUpdate } from "./desktop-update";
 import { DraftStore } from "./draft-store";
@@ -213,12 +214,19 @@ else {
 				let selectedTask: string | undefined, diff: string | undefined;
 				let models: string[] | undefined, mcpTools: string[] | undefined;
 				let files: string[] | undefined;
+				let context: DesktopContext | undefined;
 				let embeddedBrowser: EmbeddedBrowserState | undefined;
 				let improvedPrompt: ImprovedPrompt | undefined;
 				let suggestedPrompt: NextPromptResult | undefined;
 				let browser: BrowserStatus | undefined,
 					prPreview: PrPreview | undefined;
 				switch (action.type) {
+					case "loadContext":
+						context = await manager.loadContext(action.id);
+						break;
+					case "selectAgent":
+						await manager.selectAgent(action.id, action.agent);
+						break;
 					case "embeddedBrowser":
 						embeddedBrowser = await integrations.embeddedBrowser?.command(
 							action.command,
@@ -500,6 +508,7 @@ else {
 				}
 				return {
 					state: store.state,
+					context,
 					selectedTask,
 					diff,
 					models,

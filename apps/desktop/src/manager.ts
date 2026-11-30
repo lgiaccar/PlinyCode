@@ -8,6 +8,7 @@ import {
 	redact as redactSecrets,
 } from "@plinycode/shared/node";
 import { BackgroundCommands } from "./commands";
+import type { DesktopContext } from "./context-contracts";
 import {
 	active,
 	type Message,
@@ -78,6 +79,7 @@ export class TaskManager {
 	private queue = new Map<string, { prompt: string; cached: boolean }>();
 	private cancellations = new Map<string, Promise<void>>();
 	private closing = false;
+	private selectingAgents = new Set<string>();
 	private probes = new Set<ChildProcessWithoutNullStreams>();
 	private flushTimer?: ReturnType<typeof setTimeout>;
 	constructor(
@@ -100,7 +102,57 @@ export class TaskManager {
 			stopTree,
 		);
 	}
+	async loadContext(id: string): Promise<DesktopContext> {
+		const task = this.task(id);
+		const cwd = taskFolders(task, this.project(task.projectId))[0];
+		return this.probe<{ context: DesktopContext }>(
+			{ type: "context", cwd },
+			30_000,
+			"Context discovery",
+		).then((result) => result.context);
+	}
+	async selectAgent(id: string, agent?: string) {
+		if (this.selectingAgents.has(id))
+			throw new Error("Wait for the agent selection to finish.");
+		const task = this.task(id);
+		const ensureIdle = () => {
+			if (active(task) || this.running.has(id) || this.external.has(id))
+				throw new Error("Stop this task before changing its agent.");
+		};
+		ensureIdle();
+		this.selectingAgents.add(id);
+		try {
+			if (agent) {
+				const context = await this.loadContext(id);
+				if (
+					!context.agents.some(
+						(entry) => entry.name === agent && !entry.error && !entry.disabled,
+					)
+				)
+					throw new Error(
+						"This custom agent is unavailable. Refresh the loaded context.",
+					);
+			}
+			ensureIdle();
+			task.agent = agent;
+			this.changed();
+		} finally {
+			this.selectingAgents.delete(id);
+		}
+	}
 	async testMcp(server: ConnectedMcpServer) {
+		const result = await this.probe<{ tools: string[] }>(
+			{ server, cwd: this.data },
+			(server.timeout + 5) * 1000,
+			"MCP connection test",
+		);
+		return result.tools;
+	}
+	private async probe<T extends { tools?: string[]; context?: DesktopContext }>(
+		input: object,
+		timeout: number,
+		label: string,
+	): Promise<T> {
 		if (this.closing) throw new Error("PlinyCode is closing.");
 		const child = spawn(
 			this.runtime,
@@ -115,30 +167,30 @@ export class TaskManager {
 		const lines = createInterface({ input: child.stdout });
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		try {
-			return await new Promise<string[]>((accept, reject) => {
+			return await new Promise<T>((accept, reject) => {
 				timer = setTimeout(
-					() => reject(new Error("MCP connection test timed out.")),
-					(server.timeout + 5) * 1000,
+					() => reject(new Error(`${label} timed out.`)),
+					timeout,
 				);
 				child.once("error", () =>
-					reject(new Error("MCP probe could not start.")),
+					reject(new Error(`${label} could not start.`)),
 				);
 				child.once("close", () =>
-					reject(new Error("MCP probe stopped before completing.")),
+					reject(new Error(`${label} stopped before completing.`)),
 				);
 				child.stdin.on("error", () => {});
 				child.stderr.resume();
 				lines.on("line", (line) => {
-					let result: { tools?: string[]; error?: string };
+					let result: T & { error?: string };
 					try {
 						result = JSON.parse(line);
 					} catch {
 						return;
 					}
 					if (result.error) reject(new Error(result.error));
-					else if (result.tools) accept(result.tools);
+					else if (result.tools || result.context) accept(result);
 				});
-				child.stdin.write(`${JSON.stringify({ server, cwd: this.data })}\n`);
+				child.stdin.write(`${JSON.stringify(input)}\n`);
 			});
 		} finally {
 			if (timer) clearTimeout(timer);
@@ -370,6 +422,8 @@ export class TaskManager {
 		delivery?: "queue" | "steer",
 	) {
 		if (this.closing) throw new Error("PlinyCode is closing.");
+		if (this.selectingAgents.has(id))
+			throw new Error("Wait for the agent selection to finish.");
 		const task = this.task(id);
 		if (this.cancellations.has(id))
 			throw new Error(
@@ -407,6 +461,7 @@ export class TaskManager {
 		task.updatedAt = Date.now();
 		delete task.error;
 		delete task.input;
+		delete task.loadedContext;
 		task.status = "queued";
 		this.queue.set(id, { prompt, cached });
 		this.changed();
@@ -649,6 +704,12 @@ export class TaskManager {
 				if (event.type === "text") {
 					response.text += event.text;
 					this.streamed();
+				}
+				if (event.type === "context") {
+					task.loadedContext = JSON.parse(
+						redact(JSON.stringify(event.context)),
+					);
+					this.changed();
 				}
 				if (event.type === "subagent") {
 					task.subagents ??= [];
