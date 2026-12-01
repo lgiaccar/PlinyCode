@@ -20,13 +20,18 @@ their configured services; extension updates come from GitHub.
 - **Automatic seasonal display:** the welcome screen returns to the regular artwork outside December.
   No settings changes are required.
 
+- **Chat recovery:** a failed conversation save now shows a warning while preserving the completed response
+  in the open session. Retry after a failed run rebuilds the session from conversation history.
+- **Dismissed memory cards:** dismissed proposals disappear from chat without leaving empty rows,
+  including when reopening conversation history.
+
 See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.3.0).
 
 ## Desktop preview
 
-Download the Windows installer or Ubuntu DEB/AppImage from
-[PlinyCode Desktop 0.1.12](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.12).
-Desktop has its own release track. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.12/docs/desktop-install.md)
+Desktop 0.1.12 adds named project creation with one or more folders, folder editing, and project deletion. Chats are preserved under Archived chats by default, with an explicit option to delete them.
+
+[PlinyCode Desktop 0.1.12](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.12) supports projects with multiple folders, with one chat working across them. Multi-folder chats edit the selected folders directly; single-folder Git projects retain isolated worktrees. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.12/docs/desktop-install.md)
 
 ## Features
 

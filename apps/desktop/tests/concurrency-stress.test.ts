@@ -60,6 +60,43 @@ test("32 simultaneous additions of the same project return one persisted project
 	}
 }, 30000);
 
+test("archived projects do not hide an active project during concurrent additions", async () => {
+	const { directory, manager } = await fixture();
+	try {
+		const archived = await manager.addProject(directory);
+		manager.deleteProject(archived.id);
+		const projects = await Promise.all(
+			Array.from({ length: 32 }, () => manager.addProject(directory)),
+		);
+		expect(new Set(projects.map((project) => project.id)).size).toBe(1);
+		expect(projects[0].id).not.toBe(archived.id);
+		expect(projects[0].archived).toBeUndefined();
+		expect(await manager.addProject(directory)).toBe(projects[0]);
+		expect(manager.store.state.projects).toHaveLength(2);
+	} finally {
+		await manager.close();
+	}
+}, 30000);
+
+test("explicitly named projects sharing folders remain separate", async () => {
+	const { directory, manager } = await fixture();
+	try {
+		const projects = await Promise.all(
+			["First workspace", "Second workspace"].map((name) =>
+				manager.addProject(directory, name),
+			),
+		);
+		expect(new Set(projects.map((project) => project.id)).size).toBe(2);
+		expect(projects.map((project) => project.name)).toEqual([
+			"First workspace",
+			"Second workspace",
+		]);
+		expect(manager.store.state.projects).toHaveLength(2);
+	} finally {
+		await manager.close();
+	}
+}, 30000);
+
 test("overlapping stops keep the task leased until command cleanup finishes", async () => {
 	const { directory, manager } = await fixture();
 	const cleanup = gate();

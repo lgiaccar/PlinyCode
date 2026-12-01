@@ -27,7 +27,8 @@ context inspection, delivery evidence and an attention inbox.
 
 **Desktop preview:** download the Windows one-click installer or Ubuntu DEB/AppImage from
 [PlinyCode Desktop 0.1.12](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.12).
-Desktop has its own release track; see [installation and in-app updates](docs/desktop-install.md).
+Desktop 0.1.12 adds named project creation with one or more folders, folder editing, and project deletion. Chats are preserved under Archived chats by default, with an explicit option to delete them.
+Name a project, select its folders, and work across them in a single chat. Rename projects and add or remove folders in Project settings; existing chats keep their original folders. Multi-folder chats edit the selected folders directly. See the [multi-folder project guide](docs/desktop.md#multi-folder-projects). See [installation and in-app updates](docs/desktop-install.md).
 
 **Standalone CLI:** download the Windows x64 ZIP or Linux x64 tarball from
 [PlinyCode CLI 0.1.2](https://github.com/lgiaccar/PlinyCode/releases/tag/cli-v0.1.2).
@@ -51,6 +52,11 @@ Web search, MCP tools and DevOps integrations connect to their configured servic
   the familiar robot, and obsolete Cline artwork has been removed.
 - **Automatic seasonal display:** the welcome screen returns to the regular artwork outside December.
   No settings changes are required.
+
+- **Chat recovery:** a failed conversation save now shows a warning while preserving the completed response
+  in the open session. Retry after a failed run rebuilds the session from conversation history.
+- **Dismissed memory cards:** dismissed proposals disappear from chat without leaving empty rows,
+  including when reopening conversation history.
 
 See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.3.0).
 
