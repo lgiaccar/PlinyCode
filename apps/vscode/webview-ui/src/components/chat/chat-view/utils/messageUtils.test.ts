@@ -1,4 +1,5 @@
 import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { MemoryProposal } from "@shared/memory-proposal"
 import { describe, expect, it } from "vitest"
 import {
 	canRestoreWorkspaceFromMessage,
@@ -59,6 +60,41 @@ const createAskMessage = (
 })
 
 describe("filterVisibleMessages", () => {
+	const proposal: MemoryProposal = {
+		id: "proposal-1",
+		conversationId: "conversation-1",
+		status: "pending",
+		items: [{ id: "item-1", scope: "repo", text: "Use Bun", importance: "normal" }],
+	}
+	const memoryMessage = (status: MemoryProposal["status"]): ClineMessage => ({
+		ts: 2,
+		type: "say",
+		say: "memory_proposal",
+		text: JSON.stringify({ ...proposal, status }),
+	})
+
+	it("removes a dismissed memory card while preserving surrounding messages and history", () => {
+		const before = createTextMessage(1, "Finished editing")
+		const pending = memoryMessage("pending")
+		const after = createUserFeedbackMessage(3, "Next task")
+		expect(filterVisibleMessages([before, pending, after])).toEqual([before, pending, after])
+
+		const history = [before, memoryMessage("dismissed"), after]
+		expect(filterVisibleMessages(history)).toEqual([before, after])
+		expect(filterVisibleMessages(JSON.parse(JSON.stringify(history)))).toEqual([before, after])
+		expect(history).toHaveLength(3)
+	})
+
+	it.each(["pending", "saving", "saved"] as const)("keeps %s memory cards visible", (status) => {
+		const message = memoryMessage(status)
+		expect(filterVisibleMessages([message])).toEqual([message])
+	})
+
+	it("keeps malformed memory proposals available to the row's error handling", () => {
+		const message = { ...memoryMessage("pending"), text: "invalid JSON" }
+		expect(filterVisibleMessages([message])).toEqual([message])
+	})
+
 	it("hides exact user feedback echoes for selected follow-up options", () => {
 		const askMessage = createAskMessage(1, "followup", ["Use this", "Use that"], "Use this")
 		const visible = filterVisibleMessages([askMessage, createUserFeedbackMessage(2, "Use this")])
