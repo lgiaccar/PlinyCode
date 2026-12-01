@@ -4,6 +4,7 @@
 
 import { isCiWatchReport } from "@shared/ciWatch"
 import type { ClineAskQuestion, ClineMessage, ClinePlanModeResponse, ClineSayTool } from "@shared/ExtensionMessage"
+import { parseMemoryProposal } from "@shared/memory-proposal"
 import { FileIcon, FolderOpenDotIcon, FolderOpenIcon, SearchIcon, ShapesIcon, WrenchIcon } from "lucide-react"
 
 /** A user prompt that starts a new visible turn, rather than answering an agent request. */
@@ -178,6 +179,10 @@ export function filterVisibleMessages(messages: ClineMessage[]): ClineMessage[] 
 				break
 		}
 		switch (message.say) {
+			case "memory_proposal":
+				// Remove dismissed cards from the list itself so the virtualized chat
+				// leaves no empty row, including when loading conversation history.
+				return parseMemoryProposal(message.text)?.status !== "dismissed"
 			case "api_req_finished": // combineApiRequests removes this from modifiedMessages anyways
 			case "deleted_api_reqs": // aggregated api_req metrics from deleted messages
 			case "subagent_usage": // aggregated subagent usage metrics for task-level accounting
