@@ -127,9 +127,12 @@ export class SdkFollowupCoordinator {
 			// Stopping a turn keeps the session alive, so a matching idle
 			// session is continued in place — mirroring the CLI, which reuses
 			// the live session after an abort. Rebuilding from task history is
-			// reserved for tasks without a live session (opened from history,
-			// extension host reload).
-			if (currentSession && (!task || currentSession.sessionId === task.taskId)) {
+			// needed after a failure or without a live session (opened from
+			// history, extension host reload).
+			// A thrown send can tear down the engine session while the extension
+			// still holds its proxy. Retry must rebuild it from history rather
+			// than repeatedly sending to that dead session.
+			if (currentSession && turnPhaseAtSubmit !== "error" && (!task || currentSession.sessionId === task.taskId)) {
 				await this.continueIdleSession(currentSession, prompt, images, files, offTheRecord)
 				return
 			}

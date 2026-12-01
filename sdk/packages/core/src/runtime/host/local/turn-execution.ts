@@ -278,12 +278,29 @@ async function executeAgentTurn(
 			usage: accumulatedUsage,
 			aggregateUsage,
 		}));
-		await host.invoke<void>(
-			"persistSessionMessages",
-			session.sessionId,
-			persistedMessages,
-			session.config.systemPrompt,
-		);
+		try {
+			await host.invoke<void>(
+				"persistSessionMessages",
+				session.sessionId,
+				persistedMessages,
+				session.config.systemPrompt,
+			);
+		} catch (error) {
+			// The agent already emitted its terminal outcome. A transcript write
+			// failure must not turn a successful answer into a failed run and
+			// destroy the live session (including its unsaved final response).
+			const detail = error instanceof Error ? error.message : String(error);
+			session.config.logger?.error?.(
+				`Failed to save conversation after turn: ${detail}`,
+				{ sessionId: session.sessionId, error },
+			);
+			host.eventBridge.dispatchAgentEvent(session.sessionId, session.config, {
+				type: "notice",
+				noticeType: "status",
+				message:
+					"PlinyCode could not save the latest conversation messages. Keep this chat open and copy any results you need before closing it. Your response is still available in this session.",
+			});
+		}
 		return result;
 	} catch (error) {
 		await persistUsageAfterFailedTurn(host, session, aggregateUsageBaseline);
