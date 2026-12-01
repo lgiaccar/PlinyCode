@@ -26,9 +26,8 @@ context inspection, delivery evidence and an attention inbox.
 ## What it is
 
 **Desktop preview:** download the Windows one-click installer or Ubuntu DEB/AppImage from
-[PlinyCode Desktop 0.1.11](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.11).
-Desktop 0.1.11 fixes MCP timeout settings: save values above 120 seconds, up to one hour, for long operations such as meshing.
-Group several folders into one project and work across them in a single chat. Add folders in Project settings and start a new chat; multi-folder chats edit the selected folders directly. See the [multi-folder project guide](docs/desktop.md#multi-folder-projects). See [installation and in-app updates](docs/desktop-install.md).
+[PlinyCode Desktop 0.1.12](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.12).
+Desktop has its own release track; see [installation and in-app updates](docs/desktop-install.md).
 
 **Standalone CLI:** download the Windows x64 ZIP or Linux x64 tarball from
 [PlinyCode CLI 0.1.2](https://github.com/lgiaccar/PlinyCode/releases/tag/cli-v0.1.2).
@@ -41,17 +40,19 @@ implement changes, run commands, and follow pull requests and pipelines from the
 Model requests go through the Synopsys Pliny gateway. You need gateway access and a Pliny API key to use it.
 Web search, MCP tools and DevOps integrations connect to their configured services; extension updates come from GitHub.
 
-## What's new in 0.2.12
+## What's new in 0.3.0
 
-[PlinyCode 0.2.12](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.2.12) is the latest stable extension release.
+[PlinyCode 0.3.0](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.3.0) is the latest stable extension release.
 
-- **Prompt alternatives:** browse up to three gray follow-up suggestions with **Left/Right**, then **Tab** to
-  accept. The wand offers **Suggest prompt** for an empty composer, **Generate alternatives** for visible
-  suggestions, and **Improve prompt** for a draft. Retry a missing suggestion with one click; generation and
-  failure feedback make its status clear. Also in Desktop 0.1.10. [Next prompt suggestions](docs/next-prompt-suggestions.md)
-- **VS Code 1.94 compatibility:** supports older managed editors, including Autopilot environments.
+- **Christmas artwork:** the original PlinyCode robot now wears a matching Santa hat in December.
+  The welcome screen keeps the illustrated wordmark in production, with light and dark variants;
+  development and staging retain their environment-colored robot marks.
+- **Consistent seasonal icons:** matching color, compact vector, white and icon-font versions preserve
+  the familiar robot, and obsolete Cline artwork has been removed.
+- **Automatic seasonal display:** the welcome screen returns to the regular artwork outside December.
+  No settings changes are required.
 
-See the [0.2.12 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.2.12).
+See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.3.0).
 
 ## Features
 
