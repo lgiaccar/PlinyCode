@@ -11,6 +11,23 @@ vi.mock("@/shared/services/Logger", () => ({
 }))
 
 describe("SdkFollowupCoordinator", () => {
+	it("rebuilds a failed session on Retry instead of reusing its dead proxy", async () => {
+		const activeSession = makeActiveSession()
+		const { coordinator, options } = makeCoordinator({ activeSession, task: makeTask(activeSession.sessionId) })
+
+		await coordinator.askResponse(undefined, undefined, undefined, "yesButtonClicked", "error")
+
+		expect(options.sessions.startNewSession).toHaveBeenCalledOnce()
+		expect(options.sessions.fireAndForgetSend).toHaveBeenCalledWith(
+			expect.anything(),
+			"resumed-session",
+			"resolved: [TASK RESUMPTION] Please continue where you left off.",
+			undefined,
+			undefined,
+		)
+		expect(options.sessions.fireAndForgetSend.mock.calls[0][0]).not.toBe(activeSession.sdkHost)
+	})
+
 	it("resumes an unsent original request with its attachments exactly once", async () => {
 		const { coordinator, options } = makeCoordinator({ activeSession: makeActiveSession() })
 		vi.mocked(options.sessions.getUnsentRequest).mockReturnValue({

@@ -56,6 +56,7 @@ jobs:
           bash apps/desktop/tests/linux/session.sh bun apps/desktop/tests/linux/credentials.ts
           bash apps/desktop/tests/linux/session.sh bun -F @plinycode/desktop test:e2e
           bash apps/desktop/tests/linux/session.sh bun -F @plinycode/desktop test:drafts
+          bash apps/desktop/tests/linux/session.sh bun -F @plinycode/desktop test:stress
           bash apps/desktop/tests/linux/session.sh bun -F @plinycode/desktop test:embedded-browser
       - name: Signed-in browser companion acceptance tests
         run: bash apps/desktop/tests/linux/session.sh bun -F @plinycode/desktop test:browser
@@ -80,6 +81,7 @@ jobs:
           path: |
             ai_output/desktop-e2e-*/**/*.png
             ai_output/desktop-drafts-*/**/*.png
+            ai_output/desktop-history-stress-*/**/*.png
             ai_output/desktop-interactions-e2e-*/**/*.png
             ai_output/desktop-browser-e2e-*/**/*.png
             ai_output/desktop-embedded-browser-*/**/*.png
@@ -107,6 +109,8 @@ jobs:
         run: bun -F @plinycode/desktop test:e2e
       - name: Electron draft isolation acceptance tests
         run: bun -F @plinycode/desktop test:drafts
+      - name: Electron large-history stress tests
+        run: bun -F @plinycode/desktop test:stress
       - name: Embedded browser and agent acceptance tests
         run: bun -F @plinycode/desktop test:embedded-browser
       - name: Install test browser
@@ -160,6 +164,7 @@ jobs:
           path: |
             ai_output/desktop-e2e-*/**/*.png
             ai_output/desktop-drafts-*/**/*.png
+            ai_output/desktop-history-stress-*/**/*.png
             ai_output/desktop-interactions-e2e-*/**/*.png
             ai_output/desktop-browser-e2e-*/**/*.png
             ai_output/desktop-embedded-browser-*/**/*.png

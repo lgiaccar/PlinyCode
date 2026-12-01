@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserPane, useBrowserPane } from "./browser-pane";
 import { ChatMessage } from "./chat-message";
+import { ContextControls } from "./context-controls";
 import {
 	type Action,
 	active,
@@ -105,6 +106,12 @@ function App() {
 	const scroll = useChatScroll(selected);
 	const submitting = useRef(false);
 	const [sending, setSending] = useState(false);
+	const [selectingAgent, setSelectingAgent] = useState<string>();
+	const onSelectingAgent = useCallback((id: string, selecting: boolean) => {
+		setSelectingAgent((current) =>
+			selecting ? id : current === id ? undefined : current,
+		);
+	}, []);
 	const task = state.tasks.find((item) => item.id === selected),
 		project = state.projects.find((item) => item.id === task?.projectId);
 	const busy = task && active(task);
@@ -162,7 +169,14 @@ function App() {
 		return window.plinycode.subscribe(setState);
 	}, [invoke]);
 	async function submit(delivery: "queue" | "steer" = "steer") {
-		if (!task || !prompt.trim() || !draft.ready || submitting.current) return;
+		if (
+			!task ||
+			!prompt.trim() ||
+			!draft.ready ||
+			submitting.current ||
+			selectingAgent === task.id
+		)
+			return;
 		submitting.current = true;
 		setSending(true);
 		const submitted = draft.capture();
@@ -621,6 +635,12 @@ function App() {
 									void submit();
 								}}
 							>
+								<ContextControls
+									key={task.id}
+									task={task}
+									invoke={invoke}
+									onSelecting={onSelectingAgent}
+								/>
 								<textarea
 									aria-label="Message PlinyCode"
 									maxLength={200_000}
@@ -758,7 +778,12 @@ function App() {
 										<>
 											<button
 												type="button"
-												disabled={!draft.ready || sending || !prompt.trim()}
+												disabled={
+													!draft.ready ||
+													sending ||
+													selectingAgent === task.id ||
+													!prompt.trim()
+												}
 												onClick={() => void submit("queue")}
 											>
 												Queue follow-up
@@ -775,7 +800,12 @@ function App() {
 									<button
 										type="submit"
 										className="send"
-										disabled={!draft.ready || sending || !prompt.trim()}
+										disabled={
+											!draft.ready ||
+											sending ||
+											selectingAgent === task.id ||
+											!prompt.trim()
+										}
 									>
 										{busy ? "Steer task" : "Send ↑"}
 									</button>

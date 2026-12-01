@@ -767,3 +767,60 @@ select {
 	color: #ffb4ab;
 	border-color: #794b47;
 }
+
+.context-controls,
+.context-controls label,
+.context-tabs,
+.context-heading {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.context-controls {
+	margin-bottom: 10px;
+}
+.context-controls select {
+	max-width: 240px;
+}
+.context-panel::backdrop {
+	background: #0009;
+}
+.context-panel {
+	width: min(760px, 100%);
+	max-height: 85vh;
+	overflow: auto;
+	padding: 24px;
+	background: #202625;
+	color: #e8e7e2;
+	border: 1px solid #53655c;
+	border-radius: 12px;
+}
+.context-heading {
+	justify-content: space-between;
+}
+.context-heading h2 {
+	margin: 0;
+}
+.context-tabs [aria-selected="true"] {
+	background: #355a49;
+}
+.context-entry {
+	border-top: 1px solid #445149;
+	padding: 14px 0;
+}
+.context-entry p {
+	margin: 6px 0;
+}
+.context-entries {
+	margin-top: 12px;
+}
+.context-path {
+	overflow-wrap: anywhere;
+	color: #a8b4ab;
+	font-size: 12px;
+}
+.context-error {
+	color: #f0afa3;
+	overflow-wrap: anywhere;
+}

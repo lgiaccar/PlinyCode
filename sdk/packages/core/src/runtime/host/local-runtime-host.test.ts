@@ -1775,6 +1775,95 @@ describe("LocalRuntimeHost", () => {
 		);
 	});
 
+	it("keeps a completed interactive turn usable when the final transcript save fails", async () => {
+		const sessionId = "sess-final-save-failure";
+		const persistError = new Error("transcript is locked");
+		const messages: MessageWithMetadata[] = [
+			{ role: "user", content: "hello" },
+			{ role: "assistant", content: "completed answer" },
+		];
+		const sessionService = {
+			ensureSessionsDir: vi.fn().mockReturnValue("/tmp/sessions"),
+			createRootSessionWithArtifacts: vi.fn().mockResolvedValue({
+				manifestPath: "/tmp/manifest-final-save.json",
+				messagesPath: "/tmp/messages-final-save.json",
+				manifest: createManifest(sessionId),
+			}),
+			persistSessionMessages: vi
+				.fn()
+				.mockRejectedValueOnce(persistError)
+				.mockResolvedValue(undefined),
+			updateSessionStatus: vi.fn().mockResolvedValue({ updated: true }),
+			writeSessionManifest: vi.fn(),
+			listSessions: vi.fn().mockResolvedValue([]),
+		};
+		const logger: BasicLogger = {
+			debug: vi.fn(),
+			log: vi.fn(),
+			error: vi.fn(),
+		};
+		const result = createResult({ messages, text: "completed answer" });
+		const agent = {
+			run: vi.fn().mockResolvedValue(result),
+			continue: vi.fn().mockResolvedValue(result),
+			getMessages: vi.fn().mockReturnValue(messages),
+			getAgentId: vi.fn().mockReturnValue("agent-root-1"),
+			getConversationId: vi.fn().mockReturnValue("conv-root-1"),
+			abort: vi.fn(),
+			subscribeEvents: vi.fn().mockReturnValue(() => {}),
+			canStartRun: vi.fn().mockReturnValue(true),
+			shutdown: vi.fn(),
+		};
+		const manager = new RuntimeHostUnderTest({
+			distinctId,
+			sessionService: sessionService as never,
+			runtimeBuilder: {
+				build: vi.fn().mockReturnValue({ tools: [], shutdown: vi.fn() }),
+			},
+			createAgent: () => agent as never,
+		});
+		const events: unknown[] = [];
+		manager.subscribe((event) => events.push(event));
+		await manager.startSession(
+			normalizeStartInput({
+				config: createConfig({ sessionId, logger }),
+				interactive: true,
+			}),
+		);
+
+		await expect(
+			manager.runTurn({ sessionId, prompt: "hello" }),
+		).resolves.toMatchObject({ finishReason: "completed" });
+		expect(agent.shutdown).not.toHaveBeenCalled();
+		await expect(manager.getSession(sessionId)).resolves.toMatchObject({
+			status: "idle",
+		});
+		await expect(manager.readLiveSessionMessages(sessionId)).resolves.toEqual(
+			messages,
+		);
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				type: "agent_event",
+				payload: expect.objectContaining({
+					event: expect.objectContaining({
+						type: "notice",
+						message: expect.stringContaining("could not save"),
+					}),
+				}),
+			}),
+		);
+		expect(logger.error).toHaveBeenCalledWith(
+			"Failed to save conversation after turn: transcript is locked",
+			{ sessionId, error: persistError },
+		);
+
+		await expect(
+			manager.runTurn({ sessionId, prompt: "follow up" }),
+		).resolves.toMatchObject({ finishReason: "completed" });
+		expect(agent.continue).toHaveBeenCalledTimes(2);
+		expect(sessionService.persistSessionMessages).toHaveBeenCalledTimes(2);
+	});
+
 	it("observes iteration-end persist failures instead of leaking an unhandled rejection", async () => {
 		const sessionId = "sess-iteration-end-persist";
 		const manifest = createManifest(sessionId);

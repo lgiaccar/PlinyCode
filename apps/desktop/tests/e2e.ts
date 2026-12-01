@@ -35,6 +35,26 @@ await mkdir(scratch, { recursive: true });
 const data = await mkdtemp(join(scratch, "desktop-e2e-"));
 const folder = join(data, "project");
 await mkdir(folder);
+await mkdir(join(folder, ".github", "agents"), { recursive: true });
+await mkdir(join(folder, ".agents", "skills", "desktop-fixture"), {
+	recursive: true,
+});
+await writeFile(
+	join(folder, ".github", "agents", "reviewer.agent.md"),
+	"---\nname: Desktop Reviewer\ndescription: Review desktop changes\n---\nYou are the DESKTOP_CUSTOM_REVIEWER fixture.\n",
+);
+await writeFile(
+	join(folder, ".github", "agents", "broken.md"),
+	"Invalid agent without frontmatter",
+);
+await writeFile(
+	join(folder, ".agents", "skills", "desktop-fixture", "SKILL.md"),
+	"---\nname: desktop-fixture\ndescription: Desktop fixture skill\n---\nDESKTOP_SKILL_BODY\n",
+);
+await writeFile(
+	join(folder, "AGENTS.md"),
+	"DESKTOP_RULE_MARKER: Verify desktop changes.\n",
+);
 const secret = "desktop-fixture-secret";
 const requests: Array<Record<string, unknown>> = [];
 let reply: string | { name: string; input: unknown } = "Desktop is ready.";
@@ -224,6 +244,30 @@ try {
 			async () =>
 				(await window.plinycode.invoke({ type: "snapshot" })).state.tasks[0].id,
 		);
+		const agentPicker = page.getByRole("combobox", { name: "Select agent" });
+		await page
+			.getByRole("button", { name: "Agents, skills & rules", exact: true })
+			.click();
+		const contextPanel = page.getByRole("dialog", {
+			name: "Agents, skills and rules",
+		});
+		await contextPanel.getByText("Desktop Reviewer", { exact: true }).waitFor();
+		assert.ok((await contextPanel.innerText()).includes("Could not load"));
+		await contextPanel.getByRole("tab", { name: /^Skills/ }).click();
+		await contextPanel.getByText("desktop-fixture", { exact: true }).waitFor();
+		await contextPanel.getByRole("tab", { name: /^Rules/ }).click();
+		assert.ok((await contextPanel.innerText()).includes("AGENTS.md"));
+		await page.screenshot({ path: join(data, "loaded-context.png") });
+		await contextPanel
+			.getByRole("button", { name: "Close", exact: true })
+			.click();
+		await agentPicker.selectOption("Desktop Reviewer");
+		await page.waitForFunction(() => {
+			const picker = document.querySelector<HTMLSelectElement>(
+				'[aria-label="Select agent"]',
+			);
+			return picker?.value === "Desktop Reviewer" && !picker.disabled;
+		});
 		await page
 			.getByRole("textbox", { name: "Message PlinyCode" })
 			.fill("Remember ORBIT and say ready.");
@@ -234,6 +278,27 @@ try {
 			{ timeout: 40_000 },
 		);
 		assert.equal(requests[0].model, "snps-provider/kimi-k2.6");
+		assert.ok(
+			JSON.stringify(requests[0]).includes("DESKTOP_CUSTOM_REVIEWER"),
+			"The selected custom agent reaches the model",
+		);
+		assert.ok(
+			JSON.stringify(requests[0]).includes("DESKTOP_RULE_MARKER"),
+			"Listed rules reach the model",
+		);
+		assert.ok(
+			JSON.stringify(requests[0].tools).includes('"skills"'),
+			"Skills are available to the desktop worker",
+		);
+		const loaded = await page.evaluate(
+			async () =>
+				(await window.plinycode.invoke({ type: "snapshot" })).state.tasks[0]
+					.loadedContext,
+		);
+		assert.ok(loaded?.skills.some((skill) => skill.name === "desktop-fixture"));
+		console.log(
+			"PASS: context inventory, invalid agents, prompt selection and worker instructions/skills",
+		);
 		assert.ok(!(await readdir(folder)).includes(".git"));
 		console.log(
 			"PASS: ordinary folder runs without Git initialization or worktree preparation",
@@ -245,6 +310,10 @@ try {
 		application = await launch();
 		page = await application.firstWindow();
 		await page.getByRole("button", { name: /Remember ORBIT/ }).click();
+		assert.equal(
+			await page.getByRole("combobox", { name: "Select agent" }).inputValue(),
+			"Desktop Reviewer",
+		);
 		reply = "ORBIT";
 		await page
 			.getByRole("textbox", { name: "Message PlinyCode" })
@@ -1142,6 +1211,11 @@ try {
 		"fixture@example.invalid",
 	]);
 	await writeFile(join(localFolder, "local.txt"), "committed local content");
+	await mkdir(join(localFolder, ".github", "agents"), { recursive: true });
+	await writeFile(
+		join(localFolder, ".github", "agents", "worktree.md"),
+		"---\nname: worktree-reviewer\ndescription: Check worktree selection\n---\nWORKTREE_AGENT_MARKER\n",
+	);
 	await runGit(localFolder, ["add", "."]);
 	await runGit(localFolder, ["commit", "-m", "Initial local commit"]);
 	await writeFile(join(localFolder, "local.txt"), "uncommitted source content");
@@ -1219,6 +1293,15 @@ try {
 	await page
 		.getByRole("textbox", { name: "Message PlinyCode" })
 		.fill("Run in an isolated local worktree.");
+	await page
+		.getByRole("combobox", { name: "Select agent" })
+		.selectOption("worktree-reviewer");
+	await page.waitForFunction(() => {
+		const picker = document.querySelector<HTMLSelectElement>(
+			'[aria-label="Select agent"]',
+		);
+		return picker?.value === "worktree-reviewer" && !picker.disabled;
+	});
 	await sendPrompt(page);
 	await page.waitForFunction(
 		() => document.querySelector(".badge")?.textContent === "completed",
@@ -1237,6 +1320,19 @@ try {
 	);
 	assert.ok(localTask?.cwd);
 	assert.notEqual(resolve(localTask.cwd), resolve(localFolder));
+	assert.equal(localTask.agent, "worktree-reviewer");
+	assert.ok(
+		localTask.loadedContext?.agents.some(
+			(entry) =>
+				entry.name === "worktree-reviewer" &&
+				entry.path.startsWith(localTask.cwd!),
+		),
+	);
+	assert.ok(
+		requests.some((request) =>
+			JSON.stringify(request).includes("WORKTREE_AGENT_MARKER"),
+		),
+	);
 	assert.equal(localTask.baseBranch, "local-main");
 	assert.equal(
 		await readFile(join(localTask.cwd, "local.txt"), "utf8"),
