@@ -1,5 +1,4 @@
 import { EmptyRequest } from "@shared/proto/cline/common"
-import ClineLogoSanta from "@/assets/ClineLogoSanta"
 import ClineLogoVariable from "@/assets/ClineLogoVariable"
 import PlinyCodeLogo from "@/assets/PlinyCodeLogo"
 import { useExtensionState } from "@/context/ExtensionStateContext"
@@ -17,23 +16,22 @@ const HomeHeader = () => {
 	}
 
 	const isDecember = new Date().getMonth() === 11 // 11 = December (0-indexed)
-	const LogoComponent = isDecember ? ClineLogoSanta : ClineLogoVariable
 	const headingText = "AI, Code & Rock 'n' Roll"
-	const showEnvironmentMark = isDecember || environment === "local" || environment === "staging"
+	const showEnvironmentMark = environment === "local" || environment === "staging"
 
 	return (
 		<div className="flex flex-col items-center mb-5">
 			{showEnvironmentMark ? (
 				<>
 					<div className="my-7">
-						<LogoComponent className="size-20" environment={environment} />
+						<ClineLogoVariable christmas={isDecember} className="size-20" environment={environment} />
 					</div>
 					<h1 className="m-0 font-bold text-center px-4">{headingText}</h1>
 				</>
 			) : (
 				<div className="my-7 w-full px-4 flex justify-center">
 					<h1 className="sr-only">PlinyCode — {headingText}</h1>
-					<PlinyCodeLogo />
+					<PlinyCodeLogo christmas={isDecember} />
 				</div>
 			)}
 			<div className="mt-4">

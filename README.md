@@ -41,17 +41,24 @@ implement changes, run commands, and follow pull requests and pipelines from the
 Model requests go through the Synopsys Pliny gateway. You need gateway access and a Pliny API key to use it.
 Web search, MCP tools and DevOps integrations connect to their configured services; extension updates come from GitHub.
 
-## What's new in 0.2.12
+## What's new in 0.3.0
 
-[PlinyCode 0.2.12](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.2.12) is the latest stable extension release.
+[PlinyCode 0.3.0](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.3.0) is the latest stable extension release.
 
-- **Prompt alternatives:** browse up to three gray follow-up suggestions with **Left/Right**, then **Tab** to
-  accept. The wand offers **Suggest prompt** for an empty composer, **Generate alternatives** for visible
-  suggestions, and **Improve prompt** for a draft. Retry a missing suggestion with one click; generation and
-  failure feedback make its status clear. Also in Desktop 0.1.10. [Next prompt suggestions](docs/next-prompt-suggestions.md)
-- **VS Code 1.94 compatibility:** supports older managed editors, including Autopilot environments.
+- **Christmas artwork:** the original PlinyCode robot now wears a matching Santa hat in December.
+  The welcome screen keeps the illustrated wordmark in production, with light and dark variants;
+  development and staging retain their environment-colored robot marks.
+- **Consistent seasonal icons:** matching color, compact vector, white and icon-font versions preserve
+  the familiar robot, and obsolete Cline artwork has been removed.
+- **Automatic seasonal display:** the welcome screen returns to the regular artwork outside December.
+  No settings changes are required.
 
-See the [0.2.12 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.2.12).
+- **Chat recovery:** a failed conversation save now shows a warning while preserving the completed response
+  in the open session. Retry after a failed run rebuilds the session from conversation history.
+- **Dismissed memory cards:** dismissed proposals disappear from chat without leaving empty rows,
+  including when reopening conversation history.
+
+See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag/release_0.3.0).
 
 ## Features
 
