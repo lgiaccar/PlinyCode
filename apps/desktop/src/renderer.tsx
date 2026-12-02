@@ -18,8 +18,8 @@ import { McpSettings } from "./mcp-settings";
 import { PrDialog } from "./pr-dialog";
 import { ProjectDialog } from "./project-dialog";
 import {
+	canChooseWorktree,
 	projectFolders,
-	supportsWorktree,
 	taskFolders,
 } from "./project-folders";
 import type { DesktopModelCatalog } from "./router-contracts";
@@ -241,7 +241,7 @@ function App() {
 														invoke({
 															type: "createTask",
 															projectId: item.id,
-															worktree: supportsWorktree(item),
+															worktree: false,
 														})
 													}
 												>
@@ -416,7 +416,7 @@ function App() {
 												? project?.worktreeSource === "local"
 													? "A separate worktree starts from a local branch commit. Uncommitted changes stay in the original folder."
 													: "A fresh remote branch is fetched when the first task starts."
-												: "Tasks writing in this folder run one at a time."}
+												: "Edits apply directly to the project folders. Chats sharing a folder run one at a time."}
 										</p>
 									</div>
 								)}
@@ -803,6 +803,24 @@ function App() {
 								{draft.error && <div role="alert">{draft.error}</div>}
 							</form>
 							<div className="composer-note">
+								{project && canChooseWorktree(task, project) && (
+									<label>
+										<input
+											type="checkbox"
+											checked={task.worktree}
+											disabled={sending}
+											onChange={(event) => {
+												setCached(false);
+												void invoke({
+													type: "setWorktree",
+													id: task.id,
+													worktree: event.target.checked,
+												});
+											}}
+										/>{" "}
+										Run in worktree
+									</label>
+								)}
 								{task.worktree &&
 									project?.worktreeSource !== "local" &&
 									!task.cwd && (

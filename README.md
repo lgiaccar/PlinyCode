@@ -26,8 +26,8 @@ context inspection, delivery evidence and an attention inbox.
 ## What it is
 
 **Desktop preview:** download the Windows one-click installer or Ubuntu DEB/AppImage from
-[PlinyCode Desktop 0.1.13](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.13).
-Desktop 0.1.13 adds the full Pliny chat model picker and an editable model order for each of the four routers. Open **Settings → Router settings** to choose which models a router tries first.
+[PlinyCode Desktop 0.1.14](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.14).
+Desktop 0.1.14 opens new chats in the selected folder. For an isolated branch in a single-folder Git project, select **Run in worktree** before sending your first message.
 Name a project, select its folders, and work across them in a single chat. Rename projects and add or remove folders in Project settings; existing chats keep their original folders. Multi-folder chats edit the selected folders directly. See the [multi-folder project guide](docs/desktop.md#multi-folder-projects). See [installation and in-app updates](docs/desktop-install.md).
 
 **Standalone CLI:** download the Windows x64 ZIP or Linux x64 tarball from

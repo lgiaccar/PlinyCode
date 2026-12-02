@@ -27,7 +27,7 @@ import { TaskManager } from "./manager";
 import { desktopModelCatalog, validateRouterOrders } from "./model-catalog";
 import { DesktopNextPrompt } from "./next-prompt";
 import type { PrPreview } from "./pr-contracts";
-import { supportsWorktree, taskFolders } from "./project-folders";
+import { taskFolders } from "./project-folders";
 import { type ImprovedPrompt, PromptImprover } from "./prompt-improver";
 import type { DesktopModelCatalog } from "./router-contracts";
 import { DesktopStore } from "./store";
@@ -421,10 +421,7 @@ else {
 						if (action.type === "pickProjectFolders") files = folders;
 						else if (folders.length) {
 							const project = await manager.addProject(folders);
-							selectedTask = manager.createTask(
-								project.id,
-								supportsWorktree(project),
-							).id;
+							selectedTask = manager.createTask(project.id).id;
 						}
 						break;
 					}
@@ -433,10 +430,7 @@ else {
 							action.folders,
 							action.name,
 						);
-						selectedTask = manager.createTask(
-							project.id,
-							supportsWorktree(project),
-						).id;
+						selectedTask = manager.createTask(project.id).id;
 						break;
 					}
 					case "deleteProject": {
@@ -484,6 +478,9 @@ else {
 						}
 						break;
 					}
+					case "setWorktree":
+						manager.setWorktree(action.id, action.worktree);
+						break;
 					case "configureTask": {
 						const task = manager.task(action.id);
 						if (active(task))

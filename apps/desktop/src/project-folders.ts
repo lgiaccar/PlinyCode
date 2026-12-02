@@ -1,4 +1,4 @@
-import type { Project, Task } from "./contracts";
+import { active, type Project, type Task } from "./contracts";
 
 export function projectFolders(project: Project): string[] {
 	return project.folders?.length ? project.folders : [project.path];
@@ -15,6 +15,15 @@ export function taskFolders(task: Task, project: Project): string[] {
 
 export function supportsWorktree(project: Project) {
 	return project.git && projectFolders(project).length === 1;
+}
+
+export function canChooseWorktree(task: Task, project: Project) {
+	return (
+		!task.cwd &&
+		!active(task) &&
+		(task.sourceProject ?? project).git &&
+		(task.folders?.length ?? 1) === 1
+	);
 }
 
 export function workspacePrompt(task: Task) {
