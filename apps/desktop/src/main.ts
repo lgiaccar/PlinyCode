@@ -1,10 +1,5 @@
 import { join } from "node:path";
-import {
-	createHandlerAsync,
-	getModelsForProvider,
-	isPlinyRouterModelId,
-	PLINY_FREE_AUTO_MODEL_ID,
-} from "@plinycode/llms";
+import { createHandlerAsync } from "@plinycode/llms";
 import type { NextPromptResult } from "@plinycode/shared";
 import { getPlinyApiKey, savePlinyApiKey } from "@plinycode/shared/node";
 import {
@@ -29,10 +24,12 @@ import { taskDiff } from "./git";
 import { Integrations } from "./integrations";
 import { webLink } from "./links";
 import { TaskManager } from "./manager";
+import { desktopModelCatalog, validateRouterOrders } from "./model-catalog";
 import { DesktopNextPrompt } from "./next-prompt";
 import type { PrPreview } from "./pr-contracts";
 import { supportsWorktree, taskFolders } from "./project-folders";
 import { type ImprovedPrompt, PromptImprover } from "./prompt-improver";
+import type { DesktopModelCatalog } from "./router-contracts";
 import { DesktopStore } from "./store";
 import { createDesktopUpdate } from "./update-runtime";
 import { SecretVault } from "./vault";
@@ -213,6 +210,7 @@ else {
 					throw new Error("Desktop is installing an update.");
 				let selectedTask: string | undefined, diff: string | undefined;
 				let models: string[] | undefined, mcpTools: string[] | undefined;
+				let modelCatalog: DesktopModelCatalog | undefined;
 				let files: string[] | undefined;
 				let context: DesktopContext | undefined;
 				let embeddedBrowser: EmbeddedBrowserState | undefined;
@@ -362,14 +360,8 @@ else {
 						await manager.commands.stop(action.id, action.commandId);
 						break;
 					case "models":
-						models = Object.keys(
-							await getModelsForProvider("pliny", { filter: "chat" }),
-						)
-							.filter(
-								(id) =>
-									!isPlinyRouterModelId(id) || id === PLINY_FREE_AUTO_MODEL_ID,
-							)
-							.sort();
+						modelCatalog = await desktopModelCatalog();
+						models = modelCatalog.models.map((model) => model.id);
 						break;
 					case "saveMcp": {
 						const list = store.state.mcpServers ?? [];
@@ -520,12 +512,18 @@ else {
 						manager.reply(action.id, action.inputId, action.value);
 						break;
 					case "settings":
+						if (action.settings.routerOrders)
+							validateRouterOrders(
+								action.settings.routerOrders,
+								await desktopModelCatalog(),
+							);
 						store.state.settings = action.settings;
 						updater?.configure(
 							action.settings.autoCheckUpdates &&
 								!process.env.PLINY_DESKTOP_TEST_PROJECT,
 						);
 						manager.changed();
+						manager.updateRouterOrders();
 						break;
 					case "saveKey":
 						await savePlinyApiKey(action.key);
@@ -550,6 +548,7 @@ else {
 					selectedTask,
 					diff,
 					models,
+					modelCatalog,
 					mcpTools,
 					files,
 					browser,

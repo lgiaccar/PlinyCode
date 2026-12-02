@@ -379,7 +379,7 @@ export function createRoutedAgentModel(deps: RoutedAgentModelDeps): AgentModel {
 
 			for (let index = 0; index < candidates.length; index += 1) {
 				if (deps.canAttempt && !deps.canAttempt()) {
-					lastError = "FreeAuto failover limit reached.";
+					lastError = `${label} failover limit reached.`;
 					break;
 				}
 				const modelId = candidates[index];

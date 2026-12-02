@@ -24,7 +24,7 @@ npm install @plinycode/core
 ## Entry Points
 
 - `@plinycode/core`: core contracts, shared utilities, and Node/server helpers for building hosts and runtimes
-- `@plinycode/core/pliny-router`: shared Pliny routing policy, built-in defaults and stream guards. Standalone hosts can use `createFreeAutoModelFactory` for the default free-only profile without importing extension settings or editor services; see the [CLI guide](../../../docs/cli.md).
+- `@plinycode/core/pliny-router` provides Pliny routing policy, built-in profiles and stream guards. The [CLI](../../../docs/cli.md) uses `createFreeAutoModelFactory` for default FreeAuto. [Desktop](../../../docs/desktop.md) uses `createPlinyRouterModelFactory` with a profile and a getter for its current model order.
 
 ## Typical Usage
 

@@ -204,6 +204,15 @@ export class TaskManager {
 		this.store.save();
 		this.notify();
 	}
+	updateRouterOrders() {
+		const message = JSON.stringify({
+			type: "routerOrders",
+			orders: this.store.state.settings.routerOrders,
+		});
+		for (const run of this.running.values()) {
+			if (run.child?.stdin.writable) run.child.stdin.write(`${message}\n`);
+		}
+	}
 	private streamed() {
 		if (!this.flushTimer)
 			this.flushTimer = setTimeout(() => {

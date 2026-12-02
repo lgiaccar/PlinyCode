@@ -29,9 +29,9 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 ## Desktop preview
 
-Desktop 0.1.12 adds named project creation with one or more folders, folder editing, and project deletion. Chats are preserved under Archived chats by default, with an explicit option to delete them.
+Desktop 0.1.13 adds the full Pliny chat model picker and an editable model order for each of the four routers. Open **Settings → Router settings** to choose which models a router tries first.
 
-[PlinyCode Desktop 0.1.12](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.12) supports projects with multiple folders, with one chat working across them. Multi-folder chats edit the selected folders directly; single-folder Git projects retain isolated worktrees. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.12/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.13](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.13) supports projects with multiple folders, with one chat working across them. Multi-folder chats edit the selected folders directly; single-folder Git projects retain isolated worktrees. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.13/docs/desktop-install.md)
 
 ## Features
 

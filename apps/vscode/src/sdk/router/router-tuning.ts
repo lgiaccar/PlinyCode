@@ -5,10 +5,10 @@
  * overlay can be tested without a session.
  */
 
+import { applyRouterModelOrder } from "@plinycode/core/pliny-router"
 import { plinyRouterProfileAllowsPaid } from "@plinycode/llms"
 import {
 	normalizeRouterProfileTuning,
-	ROUTER_MAIN_ROUTES,
 	type RouterBaseView,
 	type RouterProfileTuning,
 	type RouterRouteTuning,
@@ -16,20 +16,9 @@ import {
 import { sanitizeModelIds } from "./router-rules"
 import type { RouterRoute, RouterRules } from "./router-types"
 
-const MAIN_ROUTES: ReadonlySet<string> = new Set(ROUTER_MAIN_ROUTES)
-
-function unique(ids: string[]): string[] {
-	return [...new Set(ids)]
-}
-
-function tuneRoute(
-	route: RouterRoute,
-	models: string[],
-	override: RouterRouteTuning | undefined,
-	allowPaid: boolean,
-): RouterRoute {
+function tuneRoute(route: RouterRoute, override: RouterRouteTuning | undefined, allowPaid: boolean): RouterRoute {
 	const own = sanitizeModelIds(override?.use, allowPaid)
-	const use = own.length > 0 ? own : models.length > 0 && MAIN_ROUTES.has(route.name) ? models : route.use
+	const use = own.length > 0 ? own : route.use
 	const tuned: RouterRoute = { ...route, use: [...use], ...(route.when ? { when: { ...route.when } } : {}) }
 	if (override?.effort === "default") {
 		delete tuned.effort
@@ -69,17 +58,14 @@ export function applyRouterTuning(rules: RouterRules, tuning: RouterProfileTunin
 	const allowPaid = plinyRouterProfileAllowsPaid(profile)
 	const models = sanitizeModelIds(tuning.models, allowPaid)
 	const overrides = tuning.routes ?? {}
-	const routes = rules.routes.map((route) => tuneRoute(route, models, overrides[route.name], allowPaid))
 	const overrideIds = Object.values(overrides).flatMap((route) => sanitizeModelIds(route.use, allowPaid))
-	const pool =
-		tuning.exclusive && models.length > 0
-			? unique([...models, ...overrideIds])
-			: unique([...models, ...rules.pool, ...overrideIds])
+	const ordered = applyRouterModelOrder(rules, models, tuning.exclusive, overrideIds)
+	const routes = ordered.routes.map((route) => tuneRoute(route, overrides[route.name], allowPaid))
 	const utilityModel = (id: string | undefined, fallback: string) => sanitizeModelIds(id ? [id] : [], allowPaid)[0] ?? fallback
 	const classifierModel = utilityModel(tuning.utility?.classifier, rules.utility.classifier)
 	return {
 		...rules,
-		pool,
+		pool: ordered.pool,
 		routes,
 		utility: {
 			classifier: classifierModel,
