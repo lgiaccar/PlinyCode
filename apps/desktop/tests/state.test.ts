@@ -211,6 +211,50 @@ test("local worktrees use committed local branches without fetching or altering 
 	);
 }, 60_000);
 
+test("large Windows paths check out and retry preserves a previous destination", async () => {
+	const dir = await scratch();
+	const repository = join(dir, "repo");
+	await mkdir(repository);
+	await git(repository, ["init", "-b", "main"]);
+	await git(repository, ["config", "core.longpaths", "false"]);
+	await git(repository, ["config", "user.name", "Fixture"]);
+	await git(repository, ["config", "user.email", "fixture@example.invalid"]);
+	const directory = join("fixture".repeat(12), "nested".repeat(12));
+	const file = join(directory, `${"long-name-".repeat(10)}record.json`);
+	await mkdir(join(repository, directory), { recursive: true });
+	await writeFile(join(repository, file), "committed");
+	await git(repository, ["add", "."]);
+	await git(repository, ["commit", "-m", "fixture"]);
+	const manager = new TaskManager(
+		new DesktopStore(join(dir, "state.json")),
+		dir,
+		process.execPath,
+		"unused",
+		() => {},
+	);
+	const project = await manager.addProject(repository);
+	const task = manager.createTask(project.id);
+	expect(task.worktree).toBe(false);
+	manager.setWorktree(task.id, true);
+	const prepare = () =>
+		prepareWorktree(project, task, dir, false, new AbortController().signal);
+	const first = await prepare();
+	expect(join(first.cwd, file).length).toBeGreaterThan(260);
+	expect(await readFile(join(first.cwd, file), "utf8")).toBe("committed");
+	await writeFile(join(first.cwd, file), "keep pending edits");
+	const retry = await prepare();
+	expect(retry.branch).not.toBe(first.branch);
+	expect(await readFile(join(retry.cwd, file), "utf8")).toBe("committed");
+	expect(await readFile(join(first.cwd, file), "utf8")).toBe(
+		"keep pending edits",
+	);
+	expect(
+		await git(repository, ["config", "--local", "--get", "core.longpaths"]),
+	).toBe("false");
+	Object.assign(task, retry);
+	expect(() => manager.setWorktree(task.id, false)).toThrow();
+}, 30_000);
+
 test("local worktrees explain when an initial commit is required", async () => {
 	const dir = await scratch();
 	const repository = join(dir, "empty-repository");

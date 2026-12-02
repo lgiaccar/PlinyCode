@@ -18,8 +18,8 @@ import { McpSettings } from "./mcp-settings";
 import { PrDialog } from "./pr-dialog";
 import { ProjectDialog } from "./project-dialog";
 import {
+	canChooseWorktree,
 	projectFolders,
-	supportsWorktree,
 	taskFolders,
 } from "./project-folders";
 import type { DesktopModelCatalog } from "./router-contracts";
@@ -108,6 +108,10 @@ function App() {
 	const scroll = useChatScroll(selected);
 	const submitting = useRef(false);
 	const [sending, setSending] = useState(false);
+	const [pendingWorktree, setPendingWorktree] = useState<{
+		id: string;
+		checked: boolean;
+	}>();
 	const [selectingAgent, setSelectingAgent] = useState<string>();
 	const onSelectingAgent = useCallback((id: string, selecting: boolean) => {
 		setSelectingAgent((current) =>
@@ -176,6 +180,7 @@ function App() {
 			!prompt.trim() ||
 			!draft.ready ||
 			submitting.current ||
+			pendingWorktree?.id === task.id ||
 			selectingAgent === task.id
 		)
 			return;
@@ -241,7 +246,7 @@ function App() {
 														invoke({
 															type: "createTask",
 															projectId: item.id,
-															worktree: supportsWorktree(item),
+															worktree: false,
 														})
 													}
 												>
@@ -416,7 +421,7 @@ function App() {
 												? project?.worktreeSource === "local"
 													? "A separate worktree starts from a local branch commit. Uncommitted changes stay in the original folder."
 													: "A fresh remote branch is fetched when the first task starts."
-												: "Tasks writing in this folder run one at a time."}
+												: "Edits apply directly to the project folders. Chats sharing a folder run one at a time."}
 										</p>
 									</div>
 								)}
@@ -793,6 +798,7 @@ function App() {
 										disabled={
 											!draft.ready ||
 											sending ||
+											pendingWorktree?.id === task.id ||
 											selectingAgent === task.id ||
 											!prompt.trim()
 										}
@@ -803,6 +809,31 @@ function App() {
 								{draft.error && <div role="alert">{draft.error}</div>}
 							</form>
 							<div className="composer-note">
+								{project && canChooseWorktree(task, project) && (
+									<label>
+										<input
+											type="checkbox"
+											checked={
+												pendingWorktree?.id === task.id
+													? pendingWorktree.checked
+													: task.worktree
+											}
+											disabled={sending || !!pendingWorktree}
+											onChange={async (event) => {
+												const checked = event.target.checked;
+												setPendingWorktree({ id: task.id, checked });
+												setCached(false);
+												await invoke({
+													type: "setWorktree",
+													id: task.id,
+													worktree: checked,
+												});
+												setPendingWorktree(undefined);
+											}}
+										/>{" "}
+										Run in worktree
+									</label>
+								)}
 								{task.worktree &&
 									project?.worktreeSource !== "local" &&
 									!task.cwd && (

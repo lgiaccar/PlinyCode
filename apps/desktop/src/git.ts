@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, realpath } from "node:fs/promises";
 import { userInfo } from "node:os";
 import { join, resolve, sep } from "node:path";
@@ -9,15 +9,18 @@ export function git(
 	cwd: string,
 	args: string[],
 	signal?: AbortSignal,
+	timeout = 120_000,
 ): Promise<string> {
 	return new Promise((accept, reject) =>
 		execFile(
 			"git",
-			args,
+			process.platform === "win32"
+				? ["-c", "core.longpaths=true", ...args]
+				: args,
 			{
 				cwd,
 				windowsHide: true,
-				timeout: 120_000,
+				timeout,
 				maxBuffer: 4 * 1024 * 1024,
 				signal,
 				env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
@@ -160,18 +163,27 @@ export async function prepareWorktree(
 				userInfo()
 					.username.toLowerCase()
 					.replace(/[^a-z0-9_-]/g, "-") || "plinycode";
-			const branch = `${username}/desktop-${task.id.slice(0, 8)}`;
+			let suffix = task.id.slice(0, 8);
+			let branch = `${username}/desktop-${suffix}`;
+			// A failed checkout can leave its branch or partial worktree behind.
+			// Use a fresh destination on retry so any existing work is preserved.
+			if (await git(root, ["branch", "--list", branch], signal)) {
+				const retry = randomUUID().slice(0, 8);
+				suffix += `-${retry}`;
+				branch += `-${retry}`;
+			}
 			const folder = join(
 				data,
 				"worktrees",
 				createHash("sha256").update(root).digest("hex").slice(0, 12),
-				task.id.slice(0, 8),
+				suffix,
 			);
 			await mkdir(resolve(folder, ".."), { recursive: true });
 			await git(
 				root,
-				["worktree", "add", "-b", branch, folder, commit],
+				["worktree", "add", "--quiet", "-b", branch, folder, commit],
 				signal,
+				0, // A large checkout can take minutes. The task's Stop control still cancels it.
 			);
 			return {
 				cwd: await realpath(folder),

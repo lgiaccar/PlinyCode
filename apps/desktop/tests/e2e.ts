@@ -1307,6 +1307,36 @@ try {
 		.locator("main .eyebrow")
 		.filter({ hasText: "local-project /" })
 		.waitFor();
+	const isolation = page.getByRole("checkbox", { name: "Run in worktree" });
+	assert.equal(await isolation.isChecked(), false);
+	reply = "Project folder ready.";
+	await page
+		.getByRole("textbox", { name: "Message PlinyCode" })
+		.fill("Work directly in this Git checkout.");
+	await sendPrompt(page);
+	await page.waitForFunction(
+		() => document.querySelector(".badge")?.textContent === "completed",
+	);
+	const direct = await page.evaluate(async () =>
+		(await window.plinycode.invoke({ type: "snapshot" })).state.tasks.find(
+			(item) => item.title === "Work directly in this Git checkout.",
+		),
+	);
+	assert.equal(direct?.worktree, false);
+	assert.equal(resolve(direct?.cwd ?? ""), resolve(localFolder));
+	assert.equal(
+		(
+			await runGit(localFolder, ["worktree", "list", "--porcelain"])
+		).stdout.match(/^worktree /gm)?.length,
+		1,
+	);
+	await page.getByTitle("New chat in local-project", { exact: true }).click();
+	assert.equal(await isolation.isChecked(), false);
+	await isolation.check();
+	await page
+		.locator("main .eyebrow")
+		.filter({ hasText: "ISOLATED WORKTREE" })
+		.waitFor();
 	const localSettings = () =>
 		page
 			.locator(".project")
@@ -1445,6 +1475,11 @@ try {
 		.filter({ hasText: "git-project /" })
 		.waitFor();
 	reply = "Worktree ready.";
+	await page.getByRole("checkbox", { name: "Run in worktree" }).check();
+	await page
+		.locator("main .eyebrow")
+		.filter({ hasText: "ISOLATED WORKTREE" })
+		.waitFor();
 	await page
 		.getByRole("textbox", { name: "Message PlinyCode" })
 		.fill("Prepare a task for PR review.");

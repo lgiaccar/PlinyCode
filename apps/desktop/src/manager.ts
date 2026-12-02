@@ -22,6 +22,7 @@ import { git, isGit, overlaps, prepareWorktree } from "./git";
 import { historyBefore } from "./history";
 import { type ConnectedMcpServer, mcpSecretValues } from "./mcp-contracts";
 import {
+	canChooseWorktree,
 	projectFolders,
 	supportsWorktree,
 	taskFolders,
@@ -497,7 +498,7 @@ export class TaskManager {
 		}
 		this.send(id, prompt);
 	}
-	createTask(projectId: string, worktree: boolean) {
+	createTask(projectId: string, worktree = false) {
 		const project = this.project(projectId);
 		if (project.archived)
 			throw new Error("Restore this project before starting a new chat.");
@@ -517,6 +518,19 @@ export class TaskManager {
 		this.store.state.tasks.unshift(task);
 		this.changed();
 		return task;
+	}
+	setWorktree(id: string, worktree: boolean) {
+		const task = this.task(id);
+		if (
+			!canChooseWorktree(task, this.taskProject(task)) ||
+			this.running.has(id) ||
+			this.external.has(id)
+		)
+			throw new Error(
+				"Choose a worktree before starting a single-folder Git chat.",
+			);
+		task.worktree = worktree;
+		this.changed();
 	}
 	send(
 		id: string,

@@ -270,6 +270,11 @@ export const actionSchema = z.discriminatedUnion("type", [
 		worktree: z.boolean(),
 	}),
 	z.object({
+		type: z.literal("setWorktree"),
+		id: z.string().uuid(),
+		worktree: z.boolean(),
+	}),
+	z.object({
 		type: z.literal("configureTask"),
 		id: z.string().uuid(),
 		permissions: permissionsSchema,
