@@ -219,7 +219,9 @@ test("large Windows paths check out and retry preserves a previous destination",
 	await git(repository, ["config", "core.longpaths", "false"]);
 	await git(repository, ["config", "user.name", "Fixture"]);
 	await git(repository, ["config", "user.email", "fixture@example.invalid"]);
-	const file = "record.json";
+	const directory = join("fixture".repeat(12), "nested".repeat(12));
+	const file = join(directory, `${"long-name-".repeat(10)}record.json`);
+	await mkdir(join(repository, directory), { recursive: true });
 	await writeFile(join(repository, file), "committed");
 	await git(repository, ["add", "."]);
 	await git(repository, ["commit", "-m", "fixture"]);
@@ -234,9 +236,8 @@ test("large Windows paths check out and retry preserves a previous destination",
 	const task = manager.createTask(project.id);
 	expect(task.worktree).toBe(false);
 	manager.setWorktree(task.id, true);
-	const deep = join(dir, "a".repeat(90), "b".repeat(90), "c".repeat(70));
 	const prepare = () =>
-		prepareWorktree(project, task, deep, false, new AbortController().signal);
+		prepareWorktree(project, task, dir, false, new AbortController().signal);
 	const first = await prepare();
 	expect(join(first.cwd, file).length).toBeGreaterThan(260);
 	expect(await readFile(join(first.cwd, file), "utf8")).toBe("committed");
