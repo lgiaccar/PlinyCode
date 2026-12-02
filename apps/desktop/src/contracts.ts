@@ -1,7 +1,12 @@
 import type { NextPromptResult } from "@plinycode/shared";
 import { z } from "zod";
 import type { BrowserAction, BrowserStatus } from "./browser-contracts";
-import type { DesktopContext } from "./context-contracts";
+import {
+	type ContextOverrides,
+	type ContextPreferences,
+	contextKinds,
+	type DesktopContext,
+} from "./context-contracts";
 import type { UpdateStatus } from "./desktop-update";
 import {
 	type EmbeddedBrowserState,
@@ -130,6 +135,8 @@ export interface Subagent {
 	outputTokens?: number;
 }
 export interface State {
+	globalContext?: ContextOverrides;
+	workspaceContexts?: Record<string, ContextOverrides>;
 	version: 1;
 	projects: Project[];
 	tasks: Task[];
@@ -161,6 +168,13 @@ export const freshState = (): State => ({
 export const active = (task: Task) =>
 	["preparing", "queued", "running", "needs_input"].includes(task.status);
 export const actionSchema = z.discriminatedUnion("type", [
+	z.object({
+		type: z.literal("setContextEnabled"),
+		id: z.string().uuid(),
+		kind: z.enum(contextKinds),
+		path: z.string().min(1).max(32768).optional(),
+		enabled: z.boolean(),
+	}),
 	z.object({ type: z.literal("loadContext"), id: z.string().uuid() }),
 	z.object({
 		type: z.literal("selectAgent"),
@@ -347,6 +361,7 @@ declare global {
 	}
 }
 export interface RunInput {
+	contextPreferences?: ContextPreferences;
 	task: Task;
 	directory: string;
 	prompt: string;

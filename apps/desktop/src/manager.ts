@@ -9,7 +9,12 @@ import {
 	redact as redactSecrets,
 } from "@plinycode/shared/node";
 import { BackgroundCommands } from "./commands";
-import type { DesktopContext } from "./context-contracts";
+import type {
+	ContextKind,
+	ContextPreferences,
+	DesktopContext,
+} from "./context-contracts";
+import { contextPath } from "./context-path";
 import {
 	active,
 	type Message,
@@ -104,11 +109,51 @@ export class TaskManager {
 			stopTree,
 		);
 	}
+	private contextRoot(task: Task) {
+		const root = this.taskProject(task).path;
+		return process.platform === "win32" ? root.toLowerCase() : root;
+	}
+	private contextPreferences(task: Task): ContextPreferences {
+		return {
+			global: this.store.state.globalContext,
+			workspace: this.store.state.workspaceContexts?.[this.contextRoot(task)],
+		};
+	}
+	async setContextEnabled(
+		id: string,
+		kind: ContextKind,
+		enabled: boolean,
+		path?: string,
+	) {
+		const task = this.task(id);
+		const ensureIdle = () => {
+			if (active(task) || this.running.has(id) || this.external.has(id))
+				throw new Error("Stop this task before changing its context.");
+		};
+		ensureIdle();
+		const context = await this.loadContext(id);
+		ensureIdle();
+		const entries = context[kind].filter(
+			(entry) => !entry.error && (!path || entry.path === path),
+		);
+		if (path && !entries.length)
+			throw new Error("This entry is unavailable. Refresh the context panel.");
+		const state = this.store.state;
+		for (const entry of entries) {
+			const { scope, key } = contextPath(context.cwd, entry.path);
+			const overrides =
+				scope === "global"
+					? (state.globalContext ??= {})
+					: ((state.workspaceContexts ??= {})[this.contextRoot(task)] ??= {});
+			(overrides[kind] ??= {})[key] = enabled;
+		}
+		this.changed();
+	}
 	async loadContext(id: string): Promise<DesktopContext> {
 		const task = this.task(id);
 		const cwd = taskFolders(task, this.project(task.projectId))[0];
 		return this.probe<{ context: DesktopContext }>(
-			{ type: "context", cwd },
+			{ type: "context", cwd, preferences: this.contextPreferences(task) },
 			30_000,
 			"Context discovery",
 		).then((result) => result.context);
@@ -881,6 +926,7 @@ export class TaskManager {
 				});
 			});
 			const input: RunInput = {
+				contextPreferences: this.contextPreferences(task),
 				task,
 				directory: join(this.data, "tasks", task.id),
 				prompt: request.prompt,

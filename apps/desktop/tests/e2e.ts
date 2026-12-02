@@ -305,6 +305,43 @@ try {
 		);
 		await page.screenshot({ path: join(data, "conversation.png") });
 		console.log("PASS: Electron → worker → default FreeAuto → streamed answer");
+		await page
+			.getByRole("button", { name: "Agents, skills & rules", exact: true })
+			.click();
+		await contextPanel.getByRole("tab", { name: /^Agents/ }).click();
+		await contextPanel
+			.getByRole("button", { name: "Disable all agents" })
+			.click();
+		await contextPanel
+			.getByRole("checkbox", {
+				name: "Enable Desktop Reviewer",
+				checked: false,
+			})
+			.waitFor();
+		await contextPanel.getByRole("tab", { name: /^Skills/ }).click();
+		await contextPanel
+			.getByRole("checkbox", { name: "Enable desktop-fixture" })
+			.click();
+		await contextPanel
+			.getByRole("checkbox", { name: "Enable desktop-fixture", checked: false })
+			.waitFor();
+		await contextPanel.getByRole("tab", { name: /^Rules/ }).click();
+		await contextPanel
+			.getByRole("button", { name: "Disable all rules" })
+			.click();
+		await contextPanel
+			.getByRole("button", { name: "Enable all rules" })
+			.click();
+		await contextPanel
+			.getByRole("button", { name: "Disable all rules" })
+			.click();
+		await contextPanel
+			.getByRole("checkbox", { checked: false })
+			.first()
+			.waitFor();
+		await contextPanel
+			.getByRole("button", { name: "Close", exact: true })
+			.click();
 		// Reopen the app and continue the persisted engine conversation.
 		await application.close();
 		application = await launch();
@@ -326,7 +363,20 @@ try {
 			JSON.stringify(requests.at(-1)).includes("Remember ORBIT"),
 			"Engine history must survive reopening",
 		);
-		console.log("PASS: persistent multi-turn engine history");
+		const nextRequest = JSON.stringify(requests.at(-1));
+		for (const marker of [
+			"DESKTOP_RULE_MARKER",
+			"DESKTOP_CUSTOM_REVIEWER",
+			"subagent_desktop_reviewer",
+			"Desktop fixture skill",
+		])
+			assert.ok(
+				!nextRequest.includes(marker),
+				`Disabled context leaked into the next request: ${marker}`,
+			);
+		console.log(
+			"PASS: persistent multi-turn engine history and disabled context after restart",
+		);
 		// Copy uses the native clipboard, including original prompt whitespace.
 		await page
 			.locator(".message.user")

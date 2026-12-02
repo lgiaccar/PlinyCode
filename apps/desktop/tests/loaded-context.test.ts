@@ -115,3 +115,53 @@ test("selection persists, rejects undiscovered agents and guards changes across 
 	await manager.selectAgent(task.id);
 	expect(task.agent).toBeUndefined();
 });
+
+test("saved workspace toggles follow files into a worktree and reach the skills executor", async () => {
+	const source = await fixture();
+	const worktree = await fixture();
+	const store = new DesktopStore(join(source, "state.json"));
+	const manager = new TaskManager(
+		store,
+		source,
+		process.execPath,
+		"unused",
+		() => {},
+	);
+	const project = await manager.addProject(source);
+	const task = manager.createTask(project.id);
+	const inventory = await loadDesktopContext(source);
+	inventory.service.stop();
+	manager.loadContext = async () => inventory.snapshot;
+	const skill = inventory.snapshot.skills.find(
+		(entry) => entry.name === "fixture-context",
+	)!;
+	await manager.setContextEnabled(task.id, "skills", false, skill.path);
+	await manager.setContextEnabled(task.id, "agents", false);
+	await expect(
+		manager.setContextEnabled(task.id, "rules", false, skill.path),
+	).rejects.toThrow("unavailable");
+	const state = new DesktopStore(store.file).state;
+	const workspace = Object.values(state.workspaceContexts!)[0];
+	const context = await loadDesktopContext(worktree, {
+		workspace,
+		global: state.globalContext,
+	});
+	try {
+		expect(
+			context.snapshot.skills.find((entry) => entry.name === skill.name)
+				?.disabled,
+		).toBe(true);
+		expect(
+			context.configs.some((agent) => agent.name === "fixture-reviewer"),
+		).toBe(false);
+		expect(selectedAgentPrompt(context, "fixture-reviewer", "generic")).toBe(
+			"generic",
+		);
+		const execute = context.service.createSkillsExecutor!();
+		expect(
+			await execute(skill.name, undefined, {} as Parameters<typeof execute>[2]),
+		).toContain("disabled");
+	} finally {
+		context.service.stop();
+	}
+});
