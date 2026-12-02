@@ -33,21 +33,21 @@ agents uses the Delegate permission. This panel does not enable plugin execution
 
 ## Windows one-click installer
 
-Download `PlinyCode-Desktop-Setup-0.1.10-x64.exe` from the
-[Desktop 0.1.10 release](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.10) and open it.
+Download `PlinyCode-Desktop-Setup-0.1.13-x64.exe` from the
+[Desktop 0.1.13 release](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.13) and open it.
 It installs for the current user without administrator rights, creates desktop
 and Start menu shortcuts, and launches PlinyCode when installation finishes.
 Electron and Bun are bundled; users do not need to install Node or Bun.
 
 This preview is unsigned, so Windows may display an unknown-publisher or
-SmartScreen warning. Desktop 0.1.10 checks for updates automatically and offers
+SmartScreen warning. Desktop 0.1.13 checks for updates automatically and offers
 **Download** and **Install and restart** in the sidebar. Installation waits until
 running tasks, background commands and PR operations have stopped. Checks can be
 disabled in Settings. Versions 0.1.0 and 0.1.1 need one manual upgrade to receive
 the updater. The [download and upgrade guide](desktop-install.md) explains the
 Windows, DEB and AppImage flows and how saved data is preserved.
 On first launch, configure a Pliny API key in Settings (or reuse CLI credentials).
-Git is still required for Git worktrees and PR publishing. Desktop 0.1.10 includes
+Git is still required for Git worktrees and PR publishing. Desktop 0.1.13 includes
 the right-side browser described below; existing Chrome/Edge sessions use the companion setup.
 
 Uninstall through Windows **Installed apps**. Conversation history and credentials
@@ -71,15 +71,15 @@ bundled worker runtime matches the host:
 bun -F @plinycode/desktop package:linux
 ```
 
-Install the Debian package with `sudo apt install ./PlinyCode-Desktop-0.1.10-x64.deb`;
+Install the Debian package with `sudo apt install ./PlinyCode-Desktop-0.1.13-x64.deb`;
 launch **PlinyCode Desktop** from the applications menu or run `plinycode-desktop`.
 Remove it with `sudo apt remove plinycode-desktop`. History remains under
 `~/.config/PlinyCode/desktop` (or your XDG configuration directory).
 
-For a portable installation, make `PlinyCode-Desktop-0.1.10-x64.AppImage` executable
+For a portable installation, make `PlinyCode-Desktop-0.1.13-x64.AppImage` executable
 and run it. The pinned AppImage runtime supports extraction on hosts where FUSE
 mounting is unavailable; use
-`APPIMAGE_EXTRACT_AND_RUN=1 ./PlinyCode-Desktop-0.1.10-x64.AppImage`.
+`APPIMAGE_EXTRACT_AND_RUN=1 ./PlinyCode-Desktop-0.1.13-x64.AppImage`.
 Ubuntu 24.04 AppArmor policy may require an administrator to allow user namespaces
 for the AppImage; prefer the installed Debian package. Do not disable the Chromium
 sandbox as a workaround.
@@ -148,7 +148,15 @@ commands must finish or stop before a project can be deleted.
 ## What works in this preview
 
 - Add a project with one or more folders and create multiple conversations.
-- Send requests to FreeAuto or choose a concrete Pliny model from the catalog.
+- Choose any Pliny chat model or one of the four routers in **Model** beside
+  **Attach files**. **Settings → Default model** selects the model for new chats.
+- In **Settings → Router settings**, select FreeAuto, FreeAuto Fast, FreeAuto
+  Smart or BalanceAuto. Add up to six models and use the arrows to set their
+  priority on the main routes. Free routers offer tool-capable self-hosted
+  models. BalanceAuto also offers paid hosted models. **Use only these models**
+  limits answer-model failover to your list. **Reset router to defaults**
+  restores the built-in order for the selected profile. Click **Save defaults**
+  to apply changes to the next routed call, including in an open chat.
 - Attach file references with the native file picker. The agent reads selected
   paths using its normal file/image tools and the task's permissions; this does
   not add document conversion or inline image previews.

@@ -15,11 +15,11 @@ import {
 	setSdkLogger,
 	type ToolPolicy,
 } from "@plinycode/core";
-import { createFreeAutoModelFactory } from "@plinycode/core/pliny-router";
+import { createPlinyRouterModelFactory } from "@plinycode/core/pliny-router";
 import {
 	getModelsForProvider,
-	isPlinyRouterModelId,
-	PLINY_FREE_AUTO_MODEL_ID,
+	PLINY_ROUTER_PROFILES,
+	plinyRouterBudget,
 } from "@plinycode/llms";
 import { createTool } from "@plinycode/shared";
 import {
@@ -38,6 +38,7 @@ import { connectServers } from "./mcp";
 import { mcpSecretValues } from "./mcp-contracts";
 import { prCreateSchema } from "./pr-contracts";
 import { workspacePrompt } from "./project-folders";
+import type { RouterOrders } from "./router-contracts";
 
 export function policies(p: Permissions): Record<string, ToolPolicy> {
 	return {
@@ -74,6 +75,7 @@ let core: ClineCore | undefined,
 	sessionId = "",
 	cancelled = false;
 let acceptSteering = false;
+let routerOrders: RouterOrders = {};
 const steering = new Map<string, string>();
 const pending = new Map<string, (value: string) => void>();
 const commandRequests = new Map<
@@ -190,6 +192,7 @@ function askNext(kind: "approval" | "question", text: string) {
 }
 async function run(input: RunInput) {
 	const { task, directory, apiKey } = input;
+	routerOrders = input.settings.routerOrders ?? {};
 	const servers = input.mcpServers ?? [];
 	const secrets = [apiKey, ...mcpSecretValues(servers)];
 	configureArtifactRedaction(secrets);
@@ -238,12 +241,9 @@ async function run(input: RunInput) {
 		};
 		setSdkLogger(logger);
 		const catalog = await getModelsForProvider("pliny", { filter: "chat" });
-		if (
-			!catalog[task.model] ||
-			(isPlinyRouterModelId(task.model) &&
-				task.model !== PLINY_FREE_AUTO_MODEL_ID)
-		)
-			throw new Error("Choose FreeAuto or a concrete model from the catalog.");
+		if (!Object.hasOwn(catalog, task.model))
+			throw new Error("Choose a Pliny model from the chat catalog.");
+		const router = PLINY_ROUTER_PROFILES.find((spec) => spec.id === task.model);
 		store = new SqliteSessionStore({ sessionsDir: join(directory, "db") });
 		store.init();
 		core = await ClineCore.create({
@@ -373,7 +373,12 @@ async function run(input: RunInput) {
 			subAgentLimits: input.settings.subagents,
 			disableMcpSettingsTools: true,
 			checkpoint: { enabled: false },
-			compaction: { strategy: "basic", maxInputTokensOverride: 200_000 },
+			compaction: {
+				strategy: "basic",
+				maxInputTokensOverride: router
+					? plinyRouterBudget(router.profile)?.maxInputTokens
+					: 200_000,
+			},
 			maxIterations: 100,
 			extraTools: [...mcp.tools, ...commandTools, ...integrationTools],
 			subAgentExtraTools: [
@@ -383,20 +388,24 @@ async function run(input: RunInput) {
 					(tool) => tool.name !== "create_pull_request",
 				),
 			],
-			agentModelFactory:
-				task.model === PLINY_FREE_AUTO_MODEL_ID
-					? (context) =>
-							createFreeAutoModelFactory({
-								knownModels: catalog,
-								onEvent: (event) => {
-									if (event.kind === "start")
-										send({
-											type: "activity",
-											text: `FreeAuto → ${event.modelId}`,
-										});
-								},
-							})(context)
-					: undefined,
+			agentModelFactory: (context) => {
+				const spec = PLINY_ROUTER_PROFILES.find(
+					(spec) => spec.id === context.config.modelId,
+				);
+				if (!spec) return context.createDefault();
+				return createPlinyRouterModelFactory({
+					profile: spec.profile,
+					knownModels: catalog,
+					getOrder: () => routerOrders[spec.profile],
+					onEvent: (event) => {
+						if (event.kind === "start")
+							send({
+								type: "activity",
+								text: `${spec.label} → ${event.modelId}`,
+							});
+					},
+				})(context);
+			},
 			systemPrompt: `${getClineDefaultSystemPrompt({ ide: "PlinyCode Desktop", mode: "act", workspaceRoot: cwd, workspaceName: task.title, platform: process.platform, planModeSwitchTool: false })}\nYou are running a PlinyCode desktop task. ${workspacePrompt(task)} Follow repository instructions to prepare builds. Ask only when the answer materially affects the result. Never claim an action succeeded without evidence. Only commit, push or create a pull request when the user requests it. Do not apply worktree changes to the original checkout without an explicit request. If this conversation was interrupted, inspect recorded tool results and current state before continuing; never assume an uncertain external operation failed and repeat it blindly.`,
 		};
 		config.systemPrompt = selectedAgentPrompt(
@@ -498,6 +507,7 @@ if (import.meta.main) {
 	let started = false;
 	reader.on("line", (line) => {
 		const command = JSON.parse(line);
+		if (command.type === "routerOrders") routerOrders = command.orders ?? {};
 		if (command.type === "run" && !started) {
 			started = true;
 			void run(command.input);

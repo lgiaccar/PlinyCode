@@ -21,6 +21,10 @@ import {
 	prCreateSchema,
 	prRepositorySchema,
 } from "./pr-contracts";
+import {
+	type DesktopModelCatalog,
+	routerOrdersSchema,
+} from "./router-contracts";
 
 export const permissionsSchema = z.object({
 	read: z.boolean(),
@@ -40,6 +44,7 @@ export const defaultPermissions: Permissions = {
 	subagents: false,
 };
 export const settingsSchema = z.object({
+	routerOrders: routerOrdersSchema.optional(),
 	autoCheckUpdates: z.boolean().default(true),
 	permissions: permissionsSchema,
 	model: z.string().min(1).max(200),
@@ -317,6 +322,7 @@ export interface DesktopApi {
 		diff?: string;
 		credentialAvailable?: boolean;
 		models?: string[];
+		modelCatalog?: DesktopModelCatalog;
 		mcpTools?: string[];
 		files?: string[];
 		browser?: BrowserStatus;

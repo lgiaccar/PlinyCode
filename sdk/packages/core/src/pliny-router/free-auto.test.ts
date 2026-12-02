@@ -9,7 +9,11 @@ import type {
 	AgentModelRequest,
 } from "@plinycode/shared";
 import { describe, expect, it } from "vitest";
-import { createFreeAutoModelFactory } from "./free-auto";
+import {
+	createFreeAutoModelFactory,
+	createPlinyRouterModelFactory,
+	type RouterModelOrder,
+} from "./free-auto";
 
 const catalog = await getModelsForProvider("pliny", { filter: "chat" });
 const request: AgentModelRequest = {
@@ -59,6 +63,73 @@ function setup(
 }
 
 describe("standalone FreeAuto", () => {
+	it("reads the current order per call and filters paid, virtual and missing IDs on free profiles", async () => {
+		const calls: string[] = [];
+		const kimi = "snps-provider/kimi-k2.6";
+		const glm = "snps-provider-vmodels/glm-5.3";
+		let order: RouterModelOrder | undefined = {
+			models: [
+				"pliny/auto-free",
+				"missing",
+				"snps-aws-bedrock/aws-claude-sonnet-4.6",
+				glm,
+				kimi,
+			],
+			exclusive: true,
+		};
+		const model = createPlinyRouterModelFactory({
+			profile: "fast",
+			knownModels: catalog,
+			getOrder: () => order,
+		})({
+			config: {} as AgentConfig,
+			createDefault: ({ modelId } = {}) => ({
+				async *stream() {
+					calls.push(modelId!);
+					yield* success;
+				},
+			}),
+		});
+		await collect(model);
+		order = { models: [kimi, glm] };
+		await collect(model);
+		order = undefined;
+		await collect(model);
+		expect(calls).toEqual([glm, kimi, "snps-provider/qwen3.5-397b-fp8"]);
+	});
+	it.each([
+		"smart",
+		"balance",
+	] as const)("classifies once and honors the %s order on the main routes", async (profile) => {
+		const lead =
+			profile === "smart"
+				? "snps-provider/kimi-k2.6"
+				: "snps-aws-bedrock/aws-claude-sonnet-4.6";
+		const calls: string[] = [];
+		const model = createPlinyRouterModelFactory({
+			profile,
+			knownModels: catalog,
+			getOrder: () => ({ models: [lead], exclusive: true }),
+		})({
+			config: {} as AgentConfig,
+			createDefault: ({ modelId } = {}) => ({
+				async *stream(request) {
+					calls.push(modelId!);
+					if (request.options?.responseFormat === "json") {
+						yield { type: "text-delta", text: '{"tier":"code","think":false}' };
+						yield { type: "finish", reason: "stop" };
+					} else yield* success;
+				},
+			}),
+		});
+		await collect(model);
+		await collect(model);
+		expect(calls).toEqual([
+			"snps-provider/qwen3-6-35b-a3b-1-28dd3",
+			lead,
+			lead,
+		]);
+	});
 	it("can exclude the model that failed structured-output validation", async () => {
 		const { create, calls } = setup(() => success, catalog, [
 			"snps-provider/kimi-k2.6",

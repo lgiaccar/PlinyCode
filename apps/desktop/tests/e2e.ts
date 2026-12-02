@@ -783,9 +783,84 @@ try {
 			),
 		);
 		console.log("PASS: credential redaction");
+		const modelPicker = page.getByLabel("Model", { exact: true });
+		const routerIds = await modelPicker
+			.locator('optgroup[label="Routers"] option')
+			.evaluateAll((options) =>
+				options.map((option) => (option as HTMLOptionElement).value).sort(),
+			);
+		assert.deepEqual(routerIds, [
+			"pliny/auto-free",
+			"pliny/auto-free-fast",
+			"pliny/auto-free-smart",
+			"pliny/auto-paid-balanced",
+		]);
 		assert.ok(
-			(await page.locator("#model-catalog option").count()) > 1,
-			"Model catalog must populate",
+			(await modelPicker
+				.locator('optgroup[label="Paid models"] option')
+				.count()) > 0,
+		);
+		await page.getByRole("button", { name: "Settings", exact: true }).click();
+		await page.getByText("Router settings", { exact: true }).click();
+		await page.getByLabel("Router", { exact: true }).selectOption("balance");
+		assert.ok(
+			(await page
+				.getByLabel("Add a router model")
+				.locator("option")
+				.filter({ hasText: "(paid)" })
+				.count()) > 0,
+		);
+		await page.getByLabel("Router", { exact: true }).selectOption("fast");
+		assert.equal(
+			await page
+				.getByLabel("Add a router model")
+				.locator("option")
+				.filter({ hasText: "(paid)" })
+				.count(),
+			0,
+		);
+		const order = page.getByRole("list", { name: "Model order" });
+		const preferredModel = await order
+			.locator("li span")
+			.nth(1)
+			.getAttribute("title");
+		assert.ok(preferredModel);
+		await order
+			.locator("li")
+			.nth(1)
+			.getByRole("button", { name: / up$/ })
+			.click();
+		assert.equal(
+			await order.locator("li span").first().getAttribute("title"),
+			preferredModel,
+		);
+		await page.getByRole("button", { name: "Save defaults" }).click();
+		await modelPicker.selectOption("pliny/auto-free-fast");
+		reply = "Router order verified.";
+		await page
+			.getByRole("textbox", { name: "Message PlinyCode" })
+			.fill("Implement the router order fixture.");
+		await sendPrompt(page);
+		await page.waitForFunction(
+			() => document.querySelector(".badge")?.textContent === "completed",
+		);
+		assert.ok(
+			requests.some(
+				(req) =>
+					req.model === preferredModel &&
+					JSON.stringify(req.messages).includes(
+						"Implement the router order fixture.",
+					),
+			),
+		);
+		const saved = JSON.parse(
+			await readFile(join(data, "state/state.json"), "utf8"),
+		);
+		assert.equal(saved.settings.routerOrders.fast.models[0], preferredModel);
+		assert.deepEqual(Object.keys(saved.settings.routerOrders), ["fast"]);
+		await modelPicker.selectOption("pliny/auto-free");
+		console.log(
+			"PASS: all routers and concrete models available, saved Fast order reaches the gateway",
 		);
 		// Background commands survive their initiating turn and can be stopped independently.
 		reply = {
@@ -1012,13 +1087,10 @@ try {
 			(id) => window.plinycode.invoke({ type: "cancel", id }),
 			first,
 		);
-		await page.waitForFunction(
-			async (id) =>
-				(await window.plinycode.invoke({ type: "snapshot" })).state.tasks.find(
-					(task) => task.id === id,
-				)?.status === "completed",
-			second.selectedTask,
-		);
+		await page
+			.getByRole("button", { name: "Wait for folder", exact: true })
+			.locator(".status-dot.completed")
+			.waitFor();
 		console.log("PASS: folder serialization and cancellation");
 		async function assertRedacted(directory: string): Promise<void> {
 			for (const entry of await readdir(directory, { withFileTypes: true })) {

@@ -405,11 +405,35 @@ pre {
 	color: #86978a;
 	font-size: 11px;
 }
-.composer-controls input {
+.composer-controls select {
 	padding: 4px 8px;
 	font-size: 12px;
 	border: 0;
 	width: 235px;
+	max-width: 100%;
+}
+.router-settings {
+	margin-block: 18px;
+}
+.router-settings summary {
+	cursor: pointer;
+}
+.router-settings label {
+	display: block;
+	margin-block: 12px;
+}
+.router-settings select {
+	max-width: 100%;
+}
+.router-model-row {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	margin-block: 4px;
+}
+.router-model-row span {
+	flex: 1;
+	overflow-wrap: anywhere;
 }
 .send {
 	background: #bedca9;

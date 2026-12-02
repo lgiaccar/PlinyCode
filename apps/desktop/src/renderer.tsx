@@ -22,6 +22,8 @@ import {
 	supportsWorktree,
 	taskFolders,
 } from "./project-folders";
+import type { DesktopModelCatalog } from "./router-contracts";
+import { ModelPicker, RouterSettings } from "./router-settings";
 import { UpdateControls } from "./update-controls";
 import { useChatScroll } from "./use-chat-scroll";
 import { useNextPrompt } from "./use-next-prompt";
@@ -78,7 +80,7 @@ function PermissionsEditor({
 function App() {
 	const browser = useBrowserPane();
 	const [prTaskId, setPrTaskId] = useState<string>();
-	const [models, setModels] = useState<string[]>([]);
+	const [modelCatalog, setModelCatalog] = useState<DesktopModelCatalog>();
 	async function attachFiles() {
 		try {
 			const result = await window.plinycode.invoke({ type: "attachFiles" });
@@ -164,7 +166,7 @@ function App() {
 		void invoke({ type: "snapshot" });
 		void window.plinycode
 			.invoke({ type: "models" })
-			.then((result) => setModels(result.models ?? []))
+			.then((result) => setModelCatalog(result.modelCatalog))
 			.catch((error) => setError(String(error)));
 		return window.plinycode.subscribe(setState);
 	}, [invoke]);
@@ -191,13 +193,6 @@ function App() {
 	}
 	return (
 		<div className="app">
-			<datalist id="model-catalog">
-				{models.map((model) => (
-					<option key={model} value={model}>
-						{model === "pliny/auto-free" ? "FreeAuto (default)" : model}
-					</option>
-				))}
-			</datalist>
 			<aside className="sidebar">
 				<div className="brand">
 					<span className="brand-mark">P</span>
@@ -717,25 +712,20 @@ function App() {
 									>
 										Attach files
 									</button>
-									<label>
-										Model{" "}
-										<input
-											aria-label="Model"
-											list="model-catalog"
-											disabled={!!busy}
-											defaultValue={task.model}
-											key={`${task.id}-${task.model}`}
-											onBlur={(e) => {
-												if (e.target.value !== task.model)
-													void invoke({
-														type: "configureTask",
-														id: task.id,
-														model: e.target.value,
-														permissions: task.permissions,
-													});
-											}}
-										/>
-									</label>
+									<ModelPicker
+										label="Model"
+										catalog={modelCatalog}
+										disabled={!!busy}
+										value={task.model}
+										onChange={(model) =>
+											void invoke({
+												type: "configureTask",
+												id: task.id,
+												model,
+												permissions: task.permissions,
+											})
+										}
+									/>
 									{draft.canUndo && (
 										<button type="button" onClick={draft.undo}>
 											Undo improvement
@@ -901,16 +891,21 @@ function App() {
 								setSettings({ ...settings, permissions })
 							}
 						/>
-						<label>
-							Default model
-							<input
-								value={settings.model}
-								list="model-catalog"
-								onChange={(e) =>
-									setSettings({ ...settings, model: e.target.value })
+						<ModelPicker
+							label="Default model"
+							catalog={modelCatalog}
+							value={settings.model}
+							onChange={(model) => setSettings({ ...settings, model })}
+						/>
+						{modelCatalog && (
+							<RouterSettings
+								catalog={modelCatalog}
+								orders={settings.routerOrders ?? {}}
+								onChange={(routerOrders) =>
+									setSettings({ ...settings, routerOrders })
 								}
 							/>
-						</label>
+						)}
 						<div className="row">
 							<label>
 								Sub-agent concurrency
