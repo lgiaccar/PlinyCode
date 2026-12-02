@@ -222,6 +222,14 @@ else {
 					case "loadContext":
 						context = await manager.loadContext(action.id);
 						break;
+					case "setContextEnabled":
+						await manager.setContextEnabled(
+							action.id,
+							action.kind,
+							action.enabled,
+							action.path,
+						);
+						break;
 					case "selectAgent":
 						await manager.selectAgent(action.id, action.agent);
 						break;

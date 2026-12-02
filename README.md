@@ -26,8 +26,8 @@ context inspection, delivery evidence and an attention inbox.
 ## What it is
 
 **Desktop preview:** download the Windows one-click installer or Ubuntu DEB/AppImage from
-[PlinyCode Desktop 0.1.14](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.14).
-Desktop 0.1.14 opens new chats in the selected folder. For an isolated branch in a single-folder Git project, select **Run in worktree** before sending your first message.
+[PlinyCode Desktop 0.1.15](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.15).
+Desktop 0.1.15 adds checkboxes and bulk controls to **Agents, skills & rules**. Choose which instructions and custom agents are available for the next run.
 Name a project, select its folders, and work across them in a single chat. Rename projects and add or remove folders in Project settings; existing chats keep their original folders. Multi-folder chats edit the selected folders directly. See the [multi-folder project guide](docs/desktop.md#multi-folder-projects). See [installation and in-app updates](docs/desktop-install.md).
 
 **Standalone CLI:** download the Windows x64 ZIP or Linux x64 tarball from

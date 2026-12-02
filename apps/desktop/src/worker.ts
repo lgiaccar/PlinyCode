@@ -226,7 +226,7 @@ async function run(input: RunInput) {
 		if (cancelled) throw new Error("Cancelled.");
 		mcp = await connectServers(servers, cwd);
 		await mkdir(directory, { recursive: true });
-		context = await loadDesktopContext(cwd);
+		context = await loadDesktopContext(cwd, input.contextPreferences);
 		send({ type: "context", context: context.snapshot });
 		for (const key of Object.keys(process.env))
 			if (key.startsWith("CLINE_")) delete process.env[key];

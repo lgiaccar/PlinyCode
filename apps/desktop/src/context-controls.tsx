@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { ContextEntry, DesktopContext } from "./context-contracts";
+import {
+	type ContextEntry,
+	type ContextKind,
+	contextKinds,
+	type DesktopContext,
+} from "./context-contracts";
 import { type Action, active, type Task } from "./contracts";
 
 export function ContextControls({
@@ -17,7 +22,7 @@ export function ContextControls({
 	const [loading, setLoading] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [open, setOpen] = useState(false);
-	const [tab, setTab] = useState<"agents" | "skills" | "rules">("agents");
+	const [tab, setTab] = useState<ContextKind>("agents");
 	const [revision, refresh] = useState(0);
 	const dialog = useRef<HTMLDialogElement>(null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Folder changes and explicit refreshes must rescan the host, whose inputs are resolved from the task ID.
@@ -55,6 +60,36 @@ export function ContextControls({
 		if (open) dialog.current?.showModal();
 	}, [open]);
 	const context = busy ? task.loadedContext : preview;
+	const entries = context?.[tab].filter((entry) => !entry.error) ?? [];
+	const controlsDisabled = busy || saving || loading;
+	async function setEnabled(enabled: boolean, path?: string) {
+		setSaving(true);
+		onSelecting(task.id, true);
+		try {
+			if (
+				await invoke({
+					type: "setContextEnabled",
+					id: task.id,
+					kind: tab,
+					path,
+					enabled,
+				})
+			) {
+				setLoading(true);
+				refresh((value) => value + 1);
+			} else {
+				setError(
+					"Could not save this change. Refresh the panel and try again.",
+				);
+			}
+		} finally {
+			setSaving(false);
+			onSelecting(task.id, false);
+		}
+	}
+	const selectedDisabled = context?.agents.some(
+		(entry) => entry.name === task.agent && entry.disabled,
+	);
 	const agents =
 		context?.agents.filter((agent) => !agent.error && !agent.disabled) ?? [];
 	return (
@@ -82,7 +117,12 @@ export function ContextControls({
 				>
 					<option value="">Generic Agent</option>
 					{task.agent && !agents.some((agent) => agent.name === task.agent) && (
-						<option value={task.agent}>{task.agent} (unavailable)</option>
+						<option value={task.agent}>
+							{task.agent}{" "}
+							{selectedDisabled
+								? "(disabled; using Generic Agent)"
+								: "(unavailable)"}
+						</option>
 					)}
 					{agents.map((agent) => (
 						<option key={agent.path} value={agent.name}>
@@ -131,7 +171,7 @@ export function ContextControls({
 						role="tablist"
 						aria-label="Context types"
 					>
-						{(["agents", "skills", "rules"] as const).map((kind) => (
+						{contextKinds.map((kind) => (
 							<button
 								type="button"
 								key={kind}
@@ -167,6 +207,29 @@ export function ContextControls({
 						aria-labelledby={`context-${tab}`}
 						className="context-entries"
 					>
+						{!busy && entries.length > 0 && (
+							<div className="context-tabs">
+								<button
+									type="button"
+									disabled={
+										controlsDisabled ||
+										entries.every((entry) => !entry.disabled)
+									}
+									onClick={() => void setEnabled(true)}
+								>
+									Enable all {tab}
+								</button>
+								<button
+									type="button"
+									disabled={
+										controlsDisabled || entries.every((entry) => entry.disabled)
+									}
+									onClick={() => void setEnabled(false)}
+								>
+									Disable all {tab}
+								</button>
+							</div>
+						)}
 						{context && !context[tab].length && <p>No {tab} found.</p>}
 						{busy && !context && (
 							<p>Waiting for the task to load its context…</p>
@@ -175,7 +238,14 @@ export function ContextControls({
 							<ContextRow
 								key={entry.path}
 								entry={entry}
-								selected={tab === "agents" && entry.name === task.agent}
+								selected={
+									tab === "agents" &&
+									entry.name === task.agent &&
+									!entry.disabled
+								}
+								readOnly={busy}
+								disabled={controlsDisabled}
+								onChange={(enabled) => void setEnabled(enabled, entry.path)}
 							/>
 						))}
 					</div>
@@ -188,12 +258,27 @@ export function ContextControls({
 function ContextRow({
 	entry,
 	selected,
+	readOnly,
+	disabled,
+	onChange,
 }: {
 	entry: ContextEntry;
 	selected: boolean;
+	readOnly: boolean;
+	disabled: boolean;
+	onChange: (enabled: boolean) => void;
 }) {
 	return (
 		<article className="context-entry">
+			{!readOnly && !entry.error && (
+				<input
+					type="checkbox"
+					aria-label={`Enable ${entry.name}`}
+					checked={!entry.disabled}
+					disabled={disabled}
+					onChange={(event) => onChange(event.target.checked)}
+				/>
+			)}
 			<strong>{entry.name}</strong>{" "}
 			<small>
 				{entry.scope}

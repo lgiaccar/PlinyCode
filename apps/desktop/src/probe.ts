@@ -11,7 +11,10 @@ reader.once("line", async (line) => {
 	const request = JSON.parse(line);
 	if (request.type === "context") {
 		try {
-			const context = await loadDesktopContext(request.cwd);
+			const context = await loadDesktopContext(
+				request.cwd,
+				request.preferences,
+			);
 			try {
 				process.stdout.write(
 					`${JSON.stringify({ context: context.snapshot })}\n`,

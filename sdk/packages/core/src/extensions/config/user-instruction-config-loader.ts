@@ -922,6 +922,11 @@ export function createWorkflowsConfigDefinition(
 
 export interface CreateUserInstructionConfigWatcherOptions
 	extends CreateInstructionWatcherOptions {
+	/** A defined host preference overrides frontmatter, including after a file refresh. */
+	getEnabledOverride?: (
+		type: UserInstructionConfigType,
+		filePath: string,
+	) => boolean | undefined;
 	skills?: CreateSkillsConfigDefinitionOptions;
 	rules?: CreateRulesConfigDefinitionOptions;
 	workflows?: CreateWorkflowsConfigDefinitionOptions;
@@ -949,7 +954,20 @@ export function createUserInstructionConfigWatcher(
 		>,
 	];
 
-	return new UnifiedConfigFileWatcher(definitions, {
+	const getEnabledOverride = options?.getEnabledOverride;
+	const effectiveDefinitions = getEnabledOverride
+		? definitions.map((definition) => ({
+				...definition,
+				parseFile(
+					context: UnifiedConfigFileContext<UserInstructionConfigType>,
+				) {
+					const item = definition.parseFile(context);
+					const enabled = getEnabledOverride(definition.type, context.filePath);
+					return enabled === undefined ? item : { ...item, disabled: !enabled };
+				},
+			}))
+		: definitions;
+	return new UnifiedConfigFileWatcher(effectiveDefinitions, {
 		debounceMs: options?.debounceMs,
 		emitParseErrors: options?.emitParseErrors,
 	});
