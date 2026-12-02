@@ -108,6 +108,10 @@ function App() {
 	const scroll = useChatScroll(selected);
 	const submitting = useRef(false);
 	const [sending, setSending] = useState(false);
+	const [pendingWorktree, setPendingWorktree] = useState<{
+		id: string;
+		checked: boolean;
+	}>();
 	const [selectingAgent, setSelectingAgent] = useState<string>();
 	const onSelectingAgent = useCallback((id: string, selecting: boolean) => {
 		setSelectingAgent((current) =>
@@ -176,6 +180,7 @@ function App() {
 			!prompt.trim() ||
 			!draft.ready ||
 			submitting.current ||
+			pendingWorktree?.id === task.id ||
 			selectingAgent === task.id
 		)
 			return;
@@ -793,6 +798,7 @@ function App() {
 										disabled={
 											!draft.ready ||
 											sending ||
+											pendingWorktree?.id === task.id ||
 											selectingAgent === task.id ||
 											!prompt.trim()
 										}
@@ -807,15 +813,22 @@ function App() {
 									<label>
 										<input
 											type="checkbox"
-											checked={task.worktree}
-											disabled={sending}
-											onChange={(event) => {
+											checked={
+												pendingWorktree?.id === task.id
+													? pendingWorktree.checked
+													: task.worktree
+											}
+											disabled={sending || !!pendingWorktree}
+											onChange={async (event) => {
+												const checked = event.target.checked;
+												setPendingWorktree({ id: task.id, checked });
 												setCached(false);
-												void invoke({
+												await invoke({
 													type: "setWorktree",
 													id: task.id,
-													worktree: event.target.checked,
+													worktree: checked,
 												});
+												setPendingWorktree(undefined);
 											}}
 										/>{" "}
 										Run in worktree
