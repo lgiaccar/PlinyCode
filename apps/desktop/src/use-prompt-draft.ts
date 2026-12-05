@@ -1,4 +1,5 @@
 import { type SetStateAction, useEffect, useRef, useState } from "react";
+import type { Message } from "./contracts";
 import { DraftBook } from "./drafts";
 
 /** Revision checks also cover edit-away/edit-back, attachments, sending and chat changes. */
@@ -33,14 +34,17 @@ export function usePromptDraft(context: string | undefined) {
 	}
 	const [original, setOriginal] = useState<string>();
 	const epoch = useRef(0);
+	const recalled = useRef<string>();
 	const activeContext = useRef(context);
 	if (activeContext.current !== context) {
 		activeContext.current = context;
 		epoch.current++;
+		recalled.current = undefined;
 	}
 	function invalidate() {
 		if (context === activeContext.current) {
 			epoch.current++;
+			recalled.current = undefined;
 			setOriginal(undefined);
 			setError("");
 		}
@@ -50,6 +54,21 @@ export function usePromptDraft(context: string | undefined) {
 		book.current.set(context, value);
 		persist();
 		update((value) => value + 1);
+	}
+	function recall(messages: Message[], direction: -1 | 1) {
+		if (!recalled.current && (prompt !== "" || direction > 0)) return false;
+		const prompts = messages.filter((message) => message.role === "user");
+		const index = recalled.current
+			? prompts.findIndex((message) => message.id === recalled.current)
+			: prompts.length;
+		if (index < 0 || !prompts.length) return false;
+		const nextIndex = index + direction;
+		if (nextIndex >= 0) {
+			const next = prompts[nextIndex];
+			setPrompt(next?.text ?? "");
+			recalled.current = next?.id;
+		}
+		return true;
 	}
 	// biome-ignore lint/correctness/useExhaustiveDependencies: A chat change invalidates undo and feedback even when the draft text is identical.
 	useEffect(() => {
@@ -92,6 +111,8 @@ export function usePromptDraft(context: string | undefined) {
 		ready,
 		prompt,
 		setPrompt,
+		recall,
+		recalling: recalled.current !== undefined,
 		improve,
 		improving,
 		error,

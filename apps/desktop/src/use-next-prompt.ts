@@ -6,6 +6,7 @@ export function useNextPrompt(
 	key: string | undefined,
 	blocked: boolean,
 	request: (force: boolean) => Promise<NextPromptResult>,
+	browsingHistory: boolean,
 ) {
 	const [view, setView] = useState<{
 		key: string;
@@ -62,7 +63,11 @@ export function useNextPrompt(
 		};
 	}, [generate]);
 	const visible =
-		key && !blocked && !dismissed.current.has(key) && view?.key === key
+		key &&
+		!blocked &&
+		!browsingHistory &&
+		!dismissed.current.has(key) &&
+		view?.key === key
 			? view
 			: undefined;
 	const text = visible?.prompts[visible.index] ?? "";
@@ -71,7 +76,7 @@ export function useNextPrompt(
 		count: visible?.prompts.length ?? 0,
 		index: visible?.index ?? 0,
 		pending: visible?.status === "pending",
-		canGenerate: !!key && !blocked,
+		canGenerate: !!key && !blocked && !browsingHistory,
 		feedback:
 			visible?.status === "pending"
 				? "Generating…"

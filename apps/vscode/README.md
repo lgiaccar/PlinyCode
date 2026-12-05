@@ -29,9 +29,9 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 ## Desktop preview
 
-Replies now render GitHub-style Markdown: tables, task lists, strikethrough and bare links. Long pastes show as a short placeholder such as `[Pasted text #1: 350 words]` while the full text is sent.
+Save a conversation as Markdown from the chat header. In an empty composer, press Up to recall a prompt from that chat or Left and Right to browse suggested follow-ups.
 
-[PlinyCode Desktop 0.1.19](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.19) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.19/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.20](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.20) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.20/docs/desktop-install.md)
 
 ## Features
 

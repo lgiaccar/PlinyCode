@@ -27,29 +27,23 @@ export function cleanNextPrompts(reply: string): string[] | undefined {
 	if (reply.length > 2000) return undefined;
 	try {
 		const value: unknown = JSON.parse(
-			reply.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/, "$1"),
+			reply.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, "$1"),
 		);
-		if (
-			!Array.isArray(value) ||
-			value.length > 3 ||
-			value.some(
-				(item) =>
-					typeof item !== "string" ||
-					!item.trim() ||
-					item.trim().length > 200 ||
-					/[\r\n`]/.test(item),
-			)
-		)
-			return undefined;
+		if (!Array.isArray(value)) return undefined;
+		if (value.length === 0) return [];
+		const prompts: string[] = [];
 		const seen = new Set<string>();
-		return (value as string[])
-			.map((item) => item.trim())
-			.filter((item) => {
-				const key = item.toLowerCase();
-				if (seen.has(key)) return false;
-				seen.add(key);
-				return true;
-			});
+		for (const item of value) {
+			if (typeof item !== "string") continue;
+			const prompt = item.trim();
+			if (!prompt || prompt.length > 200 || /[\r\n]|```/.test(prompt)) continue;
+			const key = prompt.toLowerCase();
+			if (seen.has(key)) continue;
+			seen.add(key);
+			prompts.push(prompt);
+			if (prompts.length === 3) break;
+		}
+		return prompts.length ? prompts : undefined;
 	} catch {
 		return undefined;
 	}

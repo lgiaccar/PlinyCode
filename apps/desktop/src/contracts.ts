@@ -198,6 +198,7 @@ export const actionSchema = z.discriminatedUnion("type", [
 	}),
 	z.object({ type: z.literal("openLink"), url: z.string().max(8192) }),
 	z.object({ type: z.literal("loadDrafts") }),
+	z.object({ type: z.literal("exportMarkdown"), id: z.string().uuid() }),
 	z.object({
 		type: z.literal("saveDraft"),
 		id: z.string().uuid(),

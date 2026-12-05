@@ -16,6 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { _electron, type Page } from "playwright";
+import { expect } from "playwright/test";
 import { WebSocket } from "ws";
 
 // Wait for the new turn to render before checking status: the previous turn may
@@ -377,6 +378,27 @@ try {
 		console.log(
 			"PASS: persistent multi-turn engine history and disabled context after restart",
 		);
+		const exportedFile = join(data, "conversation.md");
+		const exportButton = page.getByRole("button", { name: "Export Markdown" });
+		await application.evaluate(({ dialog }, filePath) => {
+			dialog.showSaveDialog = async () => ({ canceled: true, filePath });
+		}, exportedFile);
+		await page.evaluate(
+			(id) => window.plinycode.invoke({ type: "exportMarkdown", id }),
+			conversationId,
+		);
+		await assert.rejects(readFile(exportedFile), { code: "ENOENT" });
+		await application.evaluate(({ dialog }, filePath) => {
+			dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+		}, exportedFile);
+		await exportButton.click();
+		await expect
+			.poll(() => readFile(exportedFile, "utf8").catch(() => ""))
+			.toContain("## PlinyCode\n\nORBIT");
+		const exported = await readFile(exportedFile, "utf8");
+		assert.ok(exported.includes("## You\n\nRemember ORBIT and say ready."));
+		assert.ok(exported.includes("## You\n\nWhat marker did I give you?"));
+		assert.ok(!exported.includes("DESKTOP_RULE_MARKER"));
 		// Copy uses the native clipboard, including original prompt whitespace.
 		await page
 			.locator(".message.user")
@@ -496,6 +518,34 @@ try {
 			await suggestionComposer.getAttribute("placeholder"),
 			"Check malformed input.",
 		);
+		await suggestionComposer.press("ArrowUp");
+		assert.equal(
+			await suggestionComposer.inputValue(),
+			"Continue after restart.",
+		);
+		await suggestionComposer.press("ArrowUp");
+		assert.equal(
+			await suggestionComposer.inputValue(),
+			"FINAL_REVISION: repeat the marker.",
+		);
+		await suggestionComposer.press("ArrowUp");
+		await suggestionComposer.press("ArrowUp");
+		assert.equal(
+			await suggestionComposer.inputValue(),
+			"Remember ORBIT and say ready.",
+		);
+		await suggestionComposer.press("ArrowDown");
+		await suggestionComposer.press("ArrowDown");
+		assert.equal(
+			await suggestionComposer.inputValue(),
+			"Continue after restart.",
+		);
+		await suggestionComposer.press("ArrowDown");
+		assert.equal(await suggestionComposer.inputValue(), "");
+		assert.equal(
+			await suggestionComposer.getAttribute("placeholder"),
+			"Check malformed input.",
+		);
 		await suggestionComposer.press("ArrowRight");
 		assert.equal(
 			await suggestionComposer.getAttribute("placeholder"),
@@ -512,13 +562,30 @@ try {
 			turnsBeforeSuggestion,
 			"Tab must not send",
 		);
+		await suggestionComposer.press("ArrowUp");
+		assert.equal(
+			await suggestionComposer.inputValue(),
+			"Add tests for the remaining edge cases.",
+			"An accepted suggestion is an editable draft",
+		);
+		await suggestionComposer.fill("");
+		await suggestionComposer.press("Shift+ArrowUp");
+		assert.equal(await suggestionComposer.inputValue(), "");
+		await suggestionComposer.press("ArrowUp");
+		await suggestionComposer.press("End");
+		await suggestionComposer.press("!");
+		await suggestionComposer.press("ArrowDown");
+		assert.equal(
+			await suggestionComposer.inputValue(),
+			"Continue after restart.!",
+		);
 		await suggestionComposer.fill("");
 		assert.equal(
 			await suggestionComposer.getAttribute("placeholder"),
 			"Message PlinyCode…",
 		);
 		console.log(
-			"PASS: completed-turn ghost suggestion, Tab fills without sending, edits dismiss",
+			"PASS: Up/Down browses sent prompts, Left/Right cycles suggestions, Tab fills without sending and edits retain native keys",
 		);
 		// Rewrite is a separate, tool-free request and never sends the draft.
 		const composer = page.getByRole("textbox", { name: "Message PlinyCode" });
@@ -548,6 +615,7 @@ try {
 			await page.getByText(feedback, { exact: true }).waitFor();
 		}
 		suggestionReply = JSON.stringify([
+			null,
 			"Review the changed files.",
 			"Check malformed input.",
 		]);

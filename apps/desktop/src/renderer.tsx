@@ -157,8 +157,9 @@ function App() {
 	);
 	const suggestion = useNextPrompt(
 		suggestionKey,
-		!!prompt.trim() || !!busy,
+		(!!prompt && !draft.recalling) || !!busy,
 		requestSuggestion,
+		draft.recalling,
 	);
 	const invoke = useCallback(async (action: Action) => {
 		try {
@@ -396,6 +397,15 @@ function App() {
 									onClick={() => invoke({ type: "diff", id: task.id })}
 								>
 									Review diff
+								</button>
+								<button
+									type="button"
+									disabled={!task.messages.length}
+									onClick={() =>
+										invoke({ type: "exportMarkdown", id: task.id })
+									}
+								>
+									Export Markdown
 								</button>
 								{task.worktree && (
 									<button
@@ -712,6 +722,20 @@ function App() {
 										compactPaste.onCut(e);
 									}}
 									onKeyDown={(e) => {
+										if (
+											(e.key === "ArrowUp" || e.key === "ArrowDown") &&
+											!e.nativeEvent.isComposing &&
+											!e.shiftKey &&
+											!e.altKey &&
+											!e.ctrlKey &&
+											!e.metaKey &&
+											e.currentTarget.selectionStart ===
+												e.currentTarget.selectionEnd &&
+											draft.recall(task.messages, e.key === "ArrowUp" ? -1 : 1)
+										) {
+											e.preventDefault();
+											return;
+										}
 										if (
 											(suggestion.text || suggestion.feedback) &&
 											!e.nativeEvent.isComposing

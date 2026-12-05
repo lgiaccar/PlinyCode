@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { MessageWithMetadata } from "@plinycode/llms";
+import { conversationMarkdown } from "../src/conversation-markdown";
 import { historyBefore, restartSeed } from "../src/history";
 import { TaskManager } from "../src/manager";
 import { DesktopStore } from "../src/store";
@@ -33,6 +34,22 @@ async function fixture() {
 	const taskDir = join(directory, "tasks", task.id);
 	return { manager, task, taskDir, store };
 }
+
+test("Markdown export preserves message order, formatting and Unicode and redacts known credentials", async () => {
+	const { task } = await fixture();
+	task.title = "Review fixture-secret";
+	const source = "```ts\n  const text = '🌍';\n\n\n```";
+	task.messages = [
+		{ ...task.messages[0], text: `Review this:\n\n${source}` },
+		{ ...task.messages[1], role: "thinking", text: "Private reasoning" },
+		{ ...task.messages[1], role: "activity", text: "Read example.ts" },
+		{ ...task.messages[1], role: "assistant", text: "" },
+		{ ...task.messages[2], role: "assistant", text: "Use **fixture-secret**." },
+	];
+	expect(conversationMarkdown(task, ["fixture-secret"])).toBe(
+		`# Review [REDACTED]\n\n## You\n\nReview this:\n\n${source}\n\n## Activity\n\nRead example.ts\n\n## PlinyCode\n\nUse **[REDACTED]**.\n`,
+	);
+});
 
 test("legacy restart preserves tool history before the selected prompt and rejects ambiguous/compacted history", async () => {
 	const { task, taskDir } = await fixture();

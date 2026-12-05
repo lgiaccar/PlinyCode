@@ -5,6 +5,9 @@ import {
 } from "@plinycode/shared";
 import { completedAnswerId, type Task } from "./contracts";
 import { IMPROVE_MODEL } from "./prompt-improver";
+
+const suggestionTimeoutMs = 20_000;
+
 export class DesktopNextPrompt {
 	private suggestions = new NextPromptSuggestions();
 	constructor(private create: typeof createHandlerAsync = createHandlerAsync) {}
@@ -40,7 +43,7 @@ export class DesktopNextPrompt {
 						modelId: IMPROVE_MODEL,
 						apiKey,
 						abortSignal: signal,
-						timeoutMs: 12_000,
+						timeoutMs: suggestionTimeoutMs,
 						maxOutputTokens: 512,
 						thinking: false,
 					});
@@ -65,7 +68,7 @@ export class DesktopNextPrompt {
 					handler?.abort?.();
 				}
 			},
-			{ force },
+			{ force, timeoutMs: suggestionTimeoutMs },
 		);
 	}
 }
