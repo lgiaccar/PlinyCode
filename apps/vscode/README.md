@@ -29,9 +29,9 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 ## Desktop preview
 
-Paste a long block of text into the composer and it shows as a short placeholder such as `[Pasted text #1: 350 words]`. The complete text is still sent; choose **Expand** to see and edit it.
+Replies now render GitHub-style Markdown: tables, task lists, strikethrough and bare links. Long pastes show as a short placeholder such as `[Pasted text #1: 350 words]` while the full text is sent.
 
-[PlinyCode Desktop 0.1.18](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.18) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.18/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.19](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.19) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.19/docs/desktop-install.md)
 
 ## Features
 
