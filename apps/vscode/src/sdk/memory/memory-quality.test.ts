@@ -1,5 +1,5 @@
+import { looksLikeChangeLog, readsAsRule } from "@plinycode/core/memory"
 import { describe, expect, it } from "vitest"
-import { looksLikeChangeLog, readsAsRule } from "./memory-quality"
 
 describe("looksLikeChangeLog", () => {
 	it("rejects records of what a task changed, wherever the verb sits in the opening", () => {

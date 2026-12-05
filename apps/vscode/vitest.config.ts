@@ -37,6 +37,8 @@ export default defineConfig({
 	},
 	resolve: {
 		alias: {
+			"@plinycode/core/memory": path.resolve(__dirname, "node_modules/@plinycode/core/dist/memory/index.js"),
+			"@plinycode/shared/node": path.resolve(__dirname, "node_modules/@plinycode/shared/dist/node.js"),
 			"@plinycode/core/pliny-router": path.resolve(__dirname, "node_modules/@plinycode/core/dist/pliny-router/index.js"),
 			"@plinycode/core": path.resolve(__dirname, "src/test/cline-core-vitest-stub.ts"),
 			"@plinycode/llms": path.resolve(__dirname, "node_modules/@plinycode/llms/dist/index.js"),

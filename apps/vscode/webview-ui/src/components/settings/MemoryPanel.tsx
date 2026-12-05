@@ -1,4 +1,4 @@
-import { MEMORY_TYPES, type MemoryEntry } from "@shared/memory"
+import { MEMORY_TYPES, type MemoryEntry } from "@plinycode/shared"
 import type { MemoryPanelState } from "@shared/memory-panel"
 import { useCallback, useEffect, useState } from "react"
 import MemoryProposalRow from "@/components/chat/MemoryProposalRow"

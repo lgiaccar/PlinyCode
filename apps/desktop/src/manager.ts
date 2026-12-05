@@ -97,6 +97,7 @@ export class TaskManager {
 		readonly notify: () => void,
 		readonly key = getPlinyApiKey,
 		readonly mcp = (): ConnectedMcpServer[] => [],
+		readonly memoryRoot?: string,
 	) {
 		this.commands = new BackgroundCommands(
 			store.state,
@@ -957,6 +958,7 @@ export class TaskManager {
 				});
 			});
 			const input: RunInput = {
+				memoryRoot: this.memoryRoot,
 				contextPreferences: this.contextPreferences(task),
 				task,
 				directory: join(this.data, "tasks", task.id),

@@ -24,10 +24,19 @@ import { DesktopIcon } from "./desktop-icon";
 import { draftPrompt } from "./drafts";
 import { BrowserSettings } from "./integration-settings";
 import { McpSettings } from "./mcp-settings";
+import {
+	MemoryDialog,
+	type MemoryRequest,
+	parseMemoryCommand,
+} from "./memory-dialog";
 import { PendingInput } from "./pending-input";
 import { PrDialog } from "./pr-dialog";
 import { ProjectDialog } from "./project-dialog";
-import { canChooseWorktree, taskFolders } from "./project-folders";
+import {
+	canChooseWorktree,
+	memoryFolder,
+	taskFolders,
+} from "./project-folders";
 import { RenameChatDialog } from "./rename-chat-dialog";
 import type { DesktopModelCatalog } from "./router-contracts";
 import { ModelPicker, RouterSettings } from "./router-settings";
@@ -105,6 +114,15 @@ function PermissionsEditor({
 function App() {
 	const browser = useBrowserPane();
 	const [contextDialogOpen, setContextDialogOpen] = useState(false);
+	const [memoryPanel, setMemoryPanel] = useState<{
+		request: MemoryRequest;
+		taskId?: string;
+		revision?: number;
+	}>();
+	const [memoryNotice, setMemoryNotice] = useState<{
+		taskId?: string;
+		message: string;
+	}>();
 	const [renamingChat, setRenamingChat] =
 		useState<Pick<Task, "id" | "title">>();
 	const [prTaskId, setPrTaskId] = useState<string>();
@@ -139,6 +157,7 @@ function App() {
 			panel?.id === id && panel.kind === kind ? undefined : { id, kind },
 		);
 	}
+	const memoryCommand = parseMemoryCommand(prompt);
 	const composer = useRef<HTMLTextAreaElement>(null);
 	const compactPaste = useCompactPaste(
 		prompt,
@@ -240,6 +259,22 @@ function App() {
 		const submitted = draft.capture();
 		draft.invalidate();
 		try {
+			if (memoryCommand) {
+				setMemoryNotice(undefined);
+				if (!state.settings.memoryEnabled) {
+					setError(
+						"Memory is off. Enable it in Settings → Memory to use /remember and /forget.",
+					);
+					return;
+				}
+				setError("");
+				setMemoryPanel({
+					request: memoryCommand,
+					taskId: task.id,
+					revision: submitted.revision,
+				});
+				return;
+			}
 			const message = draftPrompt(submitted);
 			if (message.trim().length > maxPromptLength) {
 				setError(
@@ -699,6 +734,7 @@ function App() {
 									disabled={!draft.ready}
 									onChange={(e) => {
 										suggestion.dismiss();
+										setMemoryNotice(undefined);
 										compactPaste.onChange(e.target.value);
 									}}
 									onPaste={(e) => {
@@ -905,18 +941,20 @@ function App() {
 									</div>
 									{busy && (
 										<>
-											<button
-												type="button"
-												disabled={
-													!draft.ready ||
-													sending ||
-													selectingAgent === task.id ||
-													!hasDraft
-												}
-												onClick={() => void submit("queue")}
-											>
-												Queue follow-up
-											</button>
+											{!memoryCommand && (
+												<button
+													type="button"
+													disabled={
+														!draft.ready ||
+														sending ||
+														selectingAgent === task.id ||
+														!hasDraft
+													}
+													onClick={() => void submit("queue")}
+												>
+													Queue follow-up
+												</button>
+											)}
 											<button
 												type="button"
 												className="stop"
@@ -937,10 +975,21 @@ function App() {
 											!hasDraft
 										}
 									>
-										{busy ? "Steer task" : "Send ↑"}
+										{memoryCommand
+											? memoryCommand.kind === "remember"
+												? "Remember…"
+												: "Forget…"
+											: busy
+												? "Steer task"
+												: "Send ↑"}
 									</button>
 								</div>
 								{draft.error && <div role="alert">{draft.error}</div>}
+								{memoryNotice && memoryNotice.taskId === task.id && (
+									<output className="composer-note">
+										{memoryNotice.message}
+									</output>
+								)}
 							</form>
 							<div className="composer-note">
 								<span>
@@ -985,6 +1034,7 @@ function App() {
 					!!(
 						settings ||
 						contextDialogOpen ||
+						memoryPanel ||
 						projectSettings ||
 						reviewTaskId ||
 						prTaskId ||
@@ -1006,6 +1056,37 @@ function App() {
 				<div className="modal-backdrop">
 					<section className="modal">
 						<h2>App settings</h2>
+						<section className="memory-settings" aria-label="Memory">
+							<h3>Memory</h3>
+							<label>
+								<input
+									type="checkbox"
+									checked={settings.memoryEnabled}
+									onChange={(event) =>
+										setSettings({
+											...settings,
+											memoryEnabled: event.target.checked,
+										})
+									}
+								/>
+								Use memory in Desktop chats
+							</label>
+							<p>
+								Desktop and VS Code share saved memories on this computer. Use
+								/remember to save an entry and /forget to find one to remove.
+							</p>
+							<button
+								type="button"
+								onClick={() =>
+									setMemoryPanel({
+										request: { kind: "manage" },
+										taskId: selected,
+									})
+								}
+							>
+								Manage memories
+							</button>
+						</section>
 						<label>
 							<input
 								type="checkbox"
@@ -1161,6 +1242,28 @@ function App() {
 					task={state.tasks.find((task) => task.id === prTaskId)!}
 					onState={setState}
 					close={() => setPrTaskId(undefined)}
+				/>
+			)}
+			{memoryPanel && (
+				<MemoryDialog
+					id={memoryPanel.taskId}
+					folder={
+						task && project && memoryPanel.taskId === task.id
+							? memoryFolder(task, project.path)
+							: undefined
+					}
+					request={memoryPanel.request}
+					onClose={(message) => {
+						if (
+							message &&
+							memoryPanel.taskId === selected &&
+							memoryPanel.revision !== undefined
+						) {
+							draft.clearIfUnchanged(memoryPanel.revision, true);
+							setMemoryNotice({ taskId: selected, message });
+						}
+						setMemoryPanel(undefined);
+					}}
 				/>
 			)}
 			{projectSettings && (

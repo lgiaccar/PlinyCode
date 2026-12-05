@@ -27,10 +27,13 @@ import { Integrations } from "./integrations";
 import { webLink } from "./links";
 import { TaskManager } from "./manager";
 import { mcpSecretValues } from "./mcp-contracts";
+import { DesktopMemories } from "./memory";
+import type { DesktopMemory } from "./memory-contracts";
+import { readDesktopMemorySnapshot } from "./memory-snapshot";
 import { desktopModelCatalog, validateRouterOrders } from "./model-catalog";
 import { DesktopNextPrompt } from "./next-prompt";
 import type { PrPreview } from "./pr-contracts";
-import { taskFolders } from "./project-folders";
+import { memoryFolder, taskFolders } from "./project-folders";
 import { type ImprovedPrompt, PromptImprover } from "./prompt-improver";
 import type { DesktopModelCatalog } from "./router-contracts";
 import { DesktopStore } from "./store";
@@ -77,6 +80,7 @@ else {
 				process.env.PLINY_DESKTOP_DATA ??
 				join(app.getPath("appData"), "PlinyCode", "desktop");
 			const store = new DesktopStore(join(directory, "state.json"));
+			const memories = new DesktopMemories();
 			const drafts = new DraftStore(join(directory, "drafts.json"));
 			const vault = new SecretVault(
 				join(directory, "mcp-secrets.json"),
@@ -107,6 +111,7 @@ else {
 				},
 				getPlinyApiKey,
 				servers,
+				memories.store.rootDir,
 			);
 			await manager.migrateProjects();
 			integrations = new Integrations(manager, vault);
@@ -220,12 +225,34 @@ else {
 				let modelCatalog: DesktopModelCatalog | undefined;
 				let files: string[] | undefined;
 				let context: DesktopContext | undefined;
+				let memory: DesktopMemory | undefined;
 				let embeddedBrowser: EmbeddedBrowserState | undefined;
 				let improvedPrompt: ImprovedPrompt | undefined;
 				let suggestedPrompt: NextPromptResult | undefined;
 				let browser: BrowserStatus | undefined,
 					prPreview: PrPreview | undefined;
 				switch (action.type) {
+					case "listMemory":
+					case "saveMemory":
+					case "editMemory":
+					case "removeMemory": {
+						const task = action.id ? manager.task(action.id) : undefined;
+						const cwd = task
+							? memoryFolder(task, manager.project(task.projectId).path)
+							: undefined;
+						memory = await memories.handle(action, cwd);
+						if (action.type === "listMemory" && task && cwd) {
+							const captured = await readDesktopMemorySnapshot(
+								join(directory, "tasks", task.id),
+								task.engineSessionId ?? task.id,
+								memories.store.rootDir,
+								cwd,
+							);
+							if (captured?.text || captured?.relevant)
+								memory.captured = captured;
+						}
+						break;
+					}
 					case "loadContext":
 						context = await manager.loadContext(action.id);
 						break;
@@ -594,6 +621,7 @@ else {
 				return {
 					state: store.state,
 					context,
+					memory,
 					selectedTask,
 					diff,
 					filePreview,

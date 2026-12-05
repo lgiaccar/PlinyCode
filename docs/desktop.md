@@ -80,6 +80,12 @@ name precedence as the extension. Secondary project folders are read as needed
 by the agent. Skills use the Read files permission; delegation to configured
 agents uses the Delegate permission. This panel does not enable plugin execution.
 
+## Memory
+
+Desktop shares personal preferences, repository rules and group notes with the PlinyCode VS Code extension on the same computer. Type `/remember Prefer metric units` for a personal preference or `/remember --repo Run the smoke tests before review` for a repository rule. Review the scope and wording before saving. Use `/forget <words>` to find an entry and confirm its removal.
+
+Open **Settings → Memory → Manage memories** to add, edit or remove entries. **Use memory in Desktop chats** controls whether Desktop loads saved notes into model requests. Start a new chat to pick up changed entries. See the [memory guide](memory.md#using-memory-in-desktop) for storage paths and scope details.
+
 ## Windows one-click installer
 
 Download `PlinyCode-Desktop-Setup-0.1.21-x64.exe` from the

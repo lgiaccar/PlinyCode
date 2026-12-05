@@ -22,6 +22,7 @@ export {
 	redactArtifactText,
 	serializeArtifact,
 } from "./artifact-redaction";
+export * from "./git-runner";
 export {
 	getPlinyApiKey,
 	PlinyCredentialError,

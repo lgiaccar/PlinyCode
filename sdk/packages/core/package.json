@@ -19,6 +19,10 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.js"
 		},
+		"./memory": {
+			"types": "./dist/memory/index.d.ts",
+			"import": "./dist/memory/index.js"
+		},
 		"./pliny-router": {
 			"types": "./dist/pliny-router/index.d.ts",
 			"import": "./dist/pliny-router/index.js"

@@ -47,6 +47,7 @@
 									"@plinycode/llms/*",
 									"@plinycode/core/*",
 									"!@plinycode/core/pliny-router",
+									"!@plinycode/core/memory",
 									"@plinycode/shared/*",
 									"**/llms/src/**",
 									"**/core/src/**",

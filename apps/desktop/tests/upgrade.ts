@@ -39,6 +39,7 @@ const env: Record<string, string> = {
 		Object.entries(process.env).filter(([, value]) => value !== undefined),
 	),
 	PLINY_DESKTOP_DATA: join(data, "state"),
+	CLINE_MEMORY_DATA_DIR: join(data, "memory"),
 	PLINY_DESKTOP_TEST_PROJECT: folder,
 	PLINY_API_KEY: "upgrade-fixture-key",
 	PLINY_BASE_URL: `http://127.0.0.1:${address.port}/v1`,

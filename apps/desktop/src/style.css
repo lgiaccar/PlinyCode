@@ -755,6 +755,58 @@ pre {
 .rename-chat-dialog::backdrop {
 	background: #0009;
 }
+.memory-dialog {
+	color: inherit;
+}
+.memory-dialog::backdrop {
+	background: #0009;
+}
+.memory-folder {
+	overflow-wrap: anywhere;
+}
+.captured-memory {
+	margin-block: 16px;
+}
+.captured-memory summary {
+	cursor: pointer;
+}
+.memory-dialog .memory-filter,
+.memory-editor,
+.memory-editor label {
+	display: grid;
+	gap: 8px;
+}
+.memory-editor textarea {
+	resize: vertical;
+}
+.memory-scope ul {
+	padding: 0;
+	list-style: none;
+}
+.memory-scope li {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	border-bottom: 1px solid #39413e;
+	padding: 8px 0;
+}
+.memory-scope li span {
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+.memory-dialog blockquote {
+	margin-inline: 0;
+	padding-left: 12px;
+	border-left: 2px solid #97ac89;
+	overflow-wrap: anywhere;
+}
+.modal .memory-settings > label {
+	display: flex;
+	align-items: center;
+}
+.modal .memory-settings input[type="checkbox"] {
+	width: auto;
+}
 .modal p {
 	color: #a7b4aa;
 	font-size: 13px;

@@ -1,4 +1,4 @@
-import { DEFAULT_MEMORY_TUNING } from "@shared/memory"
+import { DEFAULT_MEMORY_TUNING } from "@plinycode/shared"
 import type { MemoryPanelState } from "@shared/memory-panel"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"

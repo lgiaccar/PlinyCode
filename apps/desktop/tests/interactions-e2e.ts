@@ -53,6 +53,7 @@ const env: Record<string, string> = {
 		),
 	),
 	PLINY_DESKTOP_DATA: join(data, "state"),
+	CLINE_MEMORY_DATA_DIR: join(data, "memory"),
 	PLINY_DESKTOP_TEST_PROJECT: project,
 	PLINY_API_KEY: "interaction-fixture-key",
 	PLINY_BASE_URL: `http://127.0.0.1:${address.port}/v1`,
@@ -84,9 +85,17 @@ try {
 		.getByRole("button", { name: "Create project", exact: true })
 		.click();
 	let composer = page.getByRole("textbox", { name: "Message PlinyCode" });
+	const preference = "I prefer short commit summaries.";
+	await composer.fill(`/remember ${preference}`);
+	await composer.press("Enter");
+	await page.getByRole("button", { name: "Save memory" }).click();
+	await page
+		.getByRole("dialog", { name: "Remember" })
+		.waitFor({ state: "hidden" });
 	await composer.fill("Start the original task");
 	await page.getByRole("button", { name: /^Send/ }).click();
 	await until(() => requests.length === 1);
+	assert.ok(JSON.stringify(requests[0].body.messages).includes(preference));
 	const thinking = page.locator("details.thinking");
 	const reasoning = "Checking the fixture [REDACTED] before replying.";
 	chunk(requests[0].output, {
@@ -103,6 +112,18 @@ try {
 	await thinking.locator("summary").press("Space");
 	assert.equal(await thinking.getAttribute("open"), null);
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("button", { name: "Manage memories" }).click();
+	const captured = page.locator("details").filter({
+		has: page.getByText("Memory captured for this chat", { exact: true }),
+	});
+	await captured.locator("summary").waitFor();
+	assert.equal(await captured.getAttribute("open"), null);
+	await captured.locator("summary").click();
+	await captured.locator("pre").filter({ hasText: preference }).waitFor();
+	await page
+		.getByRole("dialog", { name: "Memory", exact: true })
+		.getByRole("button", { name: "Close", exact: true })
+		.click();
 	await page.getByRole("checkbox", { name: "Always hide thinking" }).check();
 	await page.getByRole("button", { name: "Save defaults" }).click();
 	await thinking.waitFor({ state: "detached" });

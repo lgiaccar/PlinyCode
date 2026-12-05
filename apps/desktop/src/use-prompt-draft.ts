@@ -143,8 +143,8 @@ export function usePromptDraft(context: string | undefined) {
 		error,
 		invalidate,
 		capture: () => book.current.get(context),
-		clearIfUnchanged: (revision: number) => {
-			if (book.current.clearIfUnchanged(context, revision)) {
+		clearIfUnchanged: (revision: number, keepFiles = false) => {
+			if (book.current.clearIfUnchanged(context, revision, keepFiles)) {
 				persist();
 				invalidate();
 				update((value) => value + 1);

@@ -4,7 +4,7 @@
 // object as JSON; the webview renders it with checkboxes and sends the choice
 // back through TaskService.resolveMemoryProposal.
 
-import type { MemoryScope, MemoryType } from "./memory"
+import type { MemoryScope, MemoryType } from "@plinycode/shared"
 
 export type MemoryProposalStatus = "pending" | "saving" | "saved" | "dismissed" | "empty"
 

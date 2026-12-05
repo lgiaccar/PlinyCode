@@ -29,12 +29,15 @@ test("existing installations receive new display and update defaults and retain 
 	const migrated = new DesktopStore(file);
 	expect(migrated.state.settings.autoCheckUpdates).toBe(true);
 	expect(migrated.state.settings.alwaysHideThinking).toBe(false);
+	expect(migrated.state.settings.memoryEnabled).toBe(true);
 	migrated.state.settings.autoCheckUpdates = false;
 	migrated.state.settings.alwaysHideThinking = true;
+	migrated.state.settings.memoryEnabled = false;
 	migrated.save();
 	const reopened = new DesktopStore(file);
 	expect(reopened.state.settings.autoCheckUpdates).toBe(false);
 	expect(reopened.state.settings.alwaysHideThinking).toBe(true);
+	expect(reopened.state.settings.memoryEnabled).toBe(false);
 });
 test("task defaults are copied; running tasks reopen as interrupted without replay", async () => {
 	const dir = await scratch();

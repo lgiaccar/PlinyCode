@@ -18,6 +18,7 @@ import {
 	mcpSecretsSchema,
 	mcpServerSchema,
 } from "./mcp-contracts";
+import { type DesktopMemory, memoryActions } from "./memory-contracts";
 import {
 	type PrCreate,
 	type PrPreview,
@@ -68,6 +69,7 @@ export const settingsSchema = z.object({
 	routerOrders: routerOrdersSchema.optional(),
 	autoCheckUpdates: z.boolean().default(true),
 	alwaysHideThinking: z.boolean().default(false),
+	memoryEnabled: z.boolean().default(true),
 	permissions: permissionsSchema,
 	model: z.string().min(1).max(200),
 	subagents: z.object({
@@ -187,6 +189,7 @@ export const freshState = (): State => ({
 	settings: {
 		autoCheckUpdates: true,
 		alwaysHideThinking: false,
+		memoryEnabled: true,
 		permissions: { ...defaultPermissions },
 		model: "pliny/auto-free",
 		subagents: { maxConcurrent: 3, maxDepth: 1 },
@@ -205,6 +208,7 @@ export function completedAnswerId(task?: Task): string | undefined {
 }
 export const maxTaskTitleLength = 200;
 export const actionSchema = z.discriminatedUnion("type", [
+	...memoryActions,
 	z.object({
 		type: z.literal("setContextEnabled"),
 		id: z.string().uuid(),
@@ -387,6 +391,7 @@ export interface DesktopApi {
 	invoke(action: Action): Promise<{
 		state: State;
 		context?: DesktopContext;
+		memory?: DesktopMemory;
 		drafts?: Record<string, SavedDraft>;
 		selectedTask?: string;
 		diff?: ChangeFolder[];
@@ -413,6 +418,7 @@ declare global {
 	}
 }
 export interface RunInput {
+	memoryRoot?: string;
 	contextPreferences?: ContextPreferences;
 	task: Task;
 	directory: string;

@@ -71,9 +71,14 @@ export class DraftBook {
 		this.drafts.set(context, draft);
 		return true;
 	}
-	clearIfUnchanged(context: string | undefined, revision: number) {
+	clearIfUnchanged(
+		context: string | undefined,
+		revision: number,
+		keepFiles = false,
+	) {
 		if (this.get(context).revision !== revision) return false;
-		this.drafts.set(context, { text: "", revision: revision + 1 });
+		const files = keepFiles ? this.get(context).files : undefined;
+		this.drafts.set(context, { text: "", revision: revision + 1, files });
 		return true;
 	}
 }

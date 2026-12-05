@@ -1,4 +1,3 @@
-import { describe, expect, it } from "vitest"
 import {
 	countMemoryEntries,
 	hasNearDuplicate,
@@ -15,7 +14,8 @@ import {
 	stripEntryMeta,
 	touchMemoryEntries,
 	truncateMemory,
-} from "./memory-file"
+} from "@plinycode/core/memory"
+import { describe, expect, it } from "vitest"
 
 const FILE = `# Repository memory
 
