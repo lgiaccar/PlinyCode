@@ -15,6 +15,7 @@ import {
 	shell,
 } from "electron";
 import type { BrowserStatus } from "./browser-contracts";
+import { taskChanges, taskFilePreview } from "./change-review";
 import type { DesktopContext } from "./context-contracts";
 import { actionSchema, active } from "./contracts";
 import { conversationMarkdown } from "./conversation-markdown";
@@ -22,7 +23,6 @@ import type { DesktopUpdate } from "./desktop-update";
 import { DraftStore } from "./draft-store";
 import { EmbeddedBrowser } from "./embedded-browser";
 import type { EmbeddedBrowserState } from "./embedded-browser-contracts";
-import { taskDiff } from "./git";
 import { Integrations } from "./integrations";
 import { webLink } from "./links";
 import { TaskManager } from "./manager";
@@ -216,7 +216,11 @@ else {
 					!["snapshot", "updateStatus"].includes(action.type)
 				)
 					throw new Error("Desktop is installing an update.");
-				let selectedTask: string | undefined, diff: string | undefined;
+				let selectedTask: string | undefined;
+				let diff: Awaited<ReturnType<typeof taskChanges>> | undefined;
+				let filePreview:
+					| Awaited<ReturnType<typeof taskFilePreview>>
+					| undefined;
 				let models: string[] | undefined, mcpTools: string[] | undefined;
 				let modelCatalog: DesktopModelCatalog | undefined;
 				let files: string[] | undefined;
@@ -302,6 +306,7 @@ else {
 						drafts.save(action.id, {
 							text: action.text,
 							revision: action.revision,
+							files: action.files,
 						});
 						return;
 					case "removePending":
@@ -597,8 +602,21 @@ else {
 						break;
 					}
 					case "diff":
-						diff = await taskDiff(manager.task(action.id));
+					case "diffFile": {
+						const task = manager.task(action.id);
+						const project = manager.project(task.projectId);
+						if (action.type === "diff") diff = await taskChanges(task, project);
+						else
+							filePreview = await taskFilePreview(
+								task,
+								project,
+								action.folder,
+								action.path,
+								action.untracked,
+								action.previousPath,
+							);
 						break;
+					}
 				}
 				return {
 					state: store.state,
@@ -606,6 +624,7 @@ else {
 					memory,
 					selectedTask,
 					diff,
+					filePreview,
 					models,
 					modelCatalog,
 					mcpTools,

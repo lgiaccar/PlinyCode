@@ -1,12 +1,12 @@
 import { type SetStateAction, useEffect, useRef, useState } from "react";
-import type { Message } from "./contracts";
+import { type Message, maxDraftFiles } from "./contracts";
 import { DraftBook } from "./drafts";
 
 /** Revision checks also cover edit-away/edit-back, attachments, sending and chat changes. */
 export function usePromptDraft(context: string | undefined) {
 	const book = useRef(new DraftBook());
 	const [, update] = useState(0);
-	const prompt = book.current.get(context).text;
+	const { text: prompt, files = [] } = book.current.get(context);
 	const [improving, setImproving] = useState(false);
 	const [error, setError] = useState("");
 	const [ready, setReady] = useState(false);
@@ -24,13 +24,16 @@ export function usePromptDraft(context: string | undefined) {
 	function persist() {
 		if (!context) return;
 		const saved = { ...book.current.get(context) };
-		void window.plinycode
-			.saveDraft(context, saved)
-			.catch(() =>
-				setError(
-					"Could not save your draft. Keep Desktop open and copy it before closing.",
-				),
-			);
+		return window.plinycode.saveDraft(context, saved).then(
+			() => true,
+			() => {
+				if (activeContext.current === context)
+					setError(
+						"Could not save your draft. Keep Desktop open and copy it before closing.",
+					);
+				return false;
+			},
+		);
 	}
 	const [original, setOriginal] = useState<string>();
 	const epoch = useRef(0);
@@ -55,8 +58,27 @@ export function usePromptDraft(context: string | undefined) {
 		persist();
 		update((value) => value + 1);
 	}
+	function setFiles(value: (files: string[]) => string[]) {
+		if (!book.current.setFiles(context, value)) {
+			if (activeContext.current === context)
+				setError(
+					`Select up to ${maxDraftFiles} files with at most 200,000 characters of file references.`,
+				);
+			return;
+		}
+		invalidate();
+		persist();
+		update((value) => value + 1);
+	}
+	function restorePrompt(value: string) {
+		if (!book.current.restorePrompt(context, value)) return;
+		invalidate();
+		update((value) => value + 1);
+		return persist();
+	}
 	function recall(messages: Message[], direction: -1 | 1) {
-		if (!recalled.current && (prompt !== "" || direction > 0)) return false;
+		if (!recalled.current && (prompt !== "" || files.length || direction > 0))
+			return false;
 		const prompts = messages.filter((message) => message.role === "user");
 		const index = recalled.current
 			? prompts.findIndex((message) => message.id === recalled.current)
@@ -65,7 +87,7 @@ export function usePromptDraft(context: string | undefined) {
 		const nextIndex = index + direction;
 		if (nextIndex >= 0) {
 			const next = prompts[nextIndex];
-			setPrompt(next?.text ?? "");
+			restorePrompt(next?.text ?? "");
 			recalled.current = next?.id;
 		}
 		return true;
@@ -111,6 +133,9 @@ export function usePromptDraft(context: string | undefined) {
 		ready,
 		prompt,
 		setPrompt,
+		files,
+		setFiles,
+		restorePrompt,
 		recall,
 		recalling: recalled.current !== undefined,
 		improve,
@@ -118,8 +143,8 @@ export function usePromptDraft(context: string | undefined) {
 		error,
 		invalidate,
 		capture: () => book.current.get(context),
-		clearIfUnchanged: (revision: number) => {
-			if (book.current.clearIfUnchanged(context, revision)) {
+		clearIfUnchanged: (revision: number, keepFiles = false) => {
+			if (book.current.clearIfUnchanged(context, revision, keepFiles)) {
 				persist();
 				invalidate();
 				update((value) => value + 1);

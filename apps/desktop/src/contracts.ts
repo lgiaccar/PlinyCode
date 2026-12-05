@@ -27,6 +27,7 @@ import {
 	prCreateSchema,
 	prRepositorySchema,
 } from "./pr-contracts";
+import type { ChangeFolder, FilePreview } from "./review-contracts";
 import {
 	type DesktopModelCatalog,
 	routerOrdersSchema,
@@ -34,6 +35,18 @@ import {
 
 /** Longest draft or prompt the renderer may send; long pastes still count in full. */
 export const maxPromptLength = 200_000;
+
+export const maxDraftFiles = 256;
+export const draftFilesSchema = z
+	.array(z.string().min(1).max(32767))
+	.max(maxDraftFiles)
+	.refine((files) => JSON.stringify(files, null, 2).length <= maxPromptLength);
+export const savedDraftSchema = z.object({
+	text: z.string().max(maxPromptLength),
+	revision: z.number().int().nonnegative(),
+	files: draftFilesSchema.optional(),
+});
+export type SavedDraft = z.infer<typeof savedDraftSchema>;
 
 export const permissionsSchema = z.object({
 	read: z.boolean(),
@@ -84,6 +97,7 @@ export interface Project {
 export interface Message {
 	id: string;
 	role: "user" | "assistant" | "thinking" | "activity";
+	activityKind?: "tool" | "route" | "error";
 	text: string;
 	at: number;
 }
@@ -102,6 +116,12 @@ export interface PendingMessage {
 	text: string;
 	delivery: "queue" | "steer";
 	status: "queued" | "sending" | "held";
+}
+export interface TaskInput {
+	id: string;
+	kind: "approval" | "question";
+	text: string;
+	choices?: string[];
 }
 export interface Task {
 	/** Original repository settings when a project changes its primary folder. */
@@ -132,7 +152,7 @@ export interface Task {
 	baseCommit?: string;
 	baseBranch?: string;
 	error?: string;
-	input?: { id: string; kind: "approval" | "question"; text: string };
+	input?: TaskInput;
 }
 export interface Subagent {
 	id: string;
@@ -205,11 +225,9 @@ export const actionSchema = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("openLink"), url: z.string().max(8192) }),
 	z.object({ type: z.literal("loadDrafts") }),
 	z.object({ type: z.literal("exportMarkdown"), id: z.string().uuid() }),
-	z.object({
+	savedDraftSchema.extend({
 		type: z.literal("saveDraft"),
 		id: z.string().uuid(),
-		text: z.string().max(maxPromptLength),
-		revision: z.number().int().nonnegative(),
 	}),
 	z.object({
 		type: z.literal("removePending"),
@@ -355,23 +373,29 @@ export const actionSchema = z.discriminatedUnion("type", [
 		folder: z.string().optional(),
 	}),
 	z.object({ type: z.literal("diff"), id: z.string().uuid() }),
+	z.object({
+		type: z.literal("diffFile"),
+		id: z.string().uuid(),
+		folder: z.number().int().nonnegative(),
+		path: z.string().min(1).max(32767),
+		untracked: z.boolean(),
+		previousPath: z.string().min(1).max(32767).optional(),
+	}),
 ]);
 export type Action = Exclude<
 	z.infer<typeof actionSchema>,
 	{ type: "saveDraft" }
 >;
 export interface DesktopApi {
-	saveDraft(
-		id: string,
-		draft: { text: string; revision: number },
-	): Promise<void>;
+	saveDraft(id: string, draft: SavedDraft): Promise<void>;
 	invoke(action: Action): Promise<{
 		state: State;
 		context?: DesktopContext;
 		memory?: DesktopMemory;
-		drafts?: Record<string, { text: string; revision: number }>;
+		drafts?: Record<string, SavedDraft>;
 		selectedTask?: string;
-		diff?: string;
+		diff?: ChangeFolder[];
+		filePreview?: FilePreview;
 		credentialAvailable?: boolean;
 		models?: string[];
 		modelCatalog?: DesktopModelCatalog;
@@ -438,8 +462,8 @@ export type WorkerEvent =
 			commandId?: string;
 	  }
 	| { type: "text" | "thinking"; text: string; start?: boolean }
-	| { type: "activity"; text: string }
-	| { type: "input"; id: string; kind: "approval" | "question"; text: string }
+	| { type: "activity"; text: string; activityKind?: Message["activityKind"] }
+	| ({ type: "input" } & TaskInput)
 	| {
 			type: "done";
 			text: string;

@@ -11,10 +11,12 @@ export function ContextControls({
 	task,
 	invoke,
 	onSelecting,
+	onDialogOpenChange,
 }: {
 	task: Task;
 	invoke: (action: Action) => Promise<boolean>;
 	onSelecting: (id: string, selecting: boolean) => void;
+	onDialogOpenChange: (open: boolean) => void;
 }) {
 	const busy = active(task);
 	const [preview, setPreview] = useState<DesktopContext>();
@@ -57,8 +59,11 @@ export function ContextControls({
 		return () => window.removeEventListener("focus", focus);
 	}, []);
 	useEffect(() => {
-		if (open) dialog.current?.showModal();
-	}, [open]);
+		if (!open) return;
+		dialog.current?.showModal();
+		onDialogOpenChange(true);
+		return () => onDialogOpenChange(false);
+	}, [open, onDialogOpenChange]);
 	const context = busy ? task.loadedContext : preview;
 	const entries = context?.[tab].filter((entry) => !entry.error) ?? [];
 	const controlsDisabled = busy || saving || loading;

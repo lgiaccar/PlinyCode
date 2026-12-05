@@ -18,6 +18,7 @@ import { promisify } from "node:util";
 import { _electron, type Page } from "playwright";
 import { expect } from "playwright/test";
 import { WebSocket } from "ws";
+import { openComposerPanel } from "./fixtures/composer.ts";
 
 // Wait for the new turn to render before checking status: the previous turn may
 // still show "completed" while React is awaiting the send IPC response.
@@ -254,6 +255,7 @@ try {
 				(await window.plinycode.invoke({ type: "snapshot" })).state.tasks[0].id,
 		);
 		const agentPicker = page.getByRole("combobox", { name: "Select agent" });
+		await openComposerPanel(page, "Composer tools");
 		await page
 			.getByRole("button", { name: "Agents, skills & rules", exact: true })
 			.click();
@@ -379,6 +381,7 @@ try {
 		application = await launch();
 		page = await application.firstWindow();
 		await page.getByRole("button", { name: /Remember ORBIT/ }).click();
+		await openComposerPanel(page, "Composer tools");
 		assert.equal(
 			await page.getByRole("combobox", { name: "Select agent" }).inputValue(),
 			"Desktop Reviewer",
@@ -640,6 +643,7 @@ try {
 		const composer = page.getByRole("textbox", { name: "Message PlinyCode" });
 		const improve = () =>
 			page.getByRole("button", { name: "Improve prompt", exact: true });
+		await openComposerPanel(page, "Composer tools");
 		const waitImproved = () =>
 			page.waitForFunction(
 				() =>
@@ -808,12 +812,65 @@ try {
 			.getByRole("textbox", { name: "Message PlinyCode" })
 			.fill("Change result.txt");
 		await sendPrompt(page);
+		const pendingRequest = page.locator(".input-card");
+		await pendingRequest.getByText(target, { exact: true }).waitFor();
+		await page
+			.getByRole("button", { name: "Needs your input (1)", exact: true })
+			.click();
+		await page.waitForFunction(() =>
+			document.activeElement?.classList.contains("input-card"),
+		);
 		await page.getByRole("button", { name: "Deny", exact: true }).click();
 		await page.waitForFunction(
 			() => document.querySelector(".badge")?.textContent === "completed",
 		);
 		assert.equal(await readFile(target, "utf8"), "original");
+		for (const answer of ["Use stage", "Use the release branch"]) {
+			reply = {
+				name: "ask_question",
+				input: {
+					question: "Which target should I use?",
+					options: ["Use stage", "Use main"],
+				},
+			};
+			await composer.fill("Ask me for the target branch");
+			await sendPrompt(page);
+			await pendingRequest.getByRole("button", { name: "Use stage" }).waitFor();
+			await page.locator(".chat-link:not(.selected)").first().click();
+			await page
+				.getByRole("button", { name: "Needs your input (1)", exact: true })
+				.click();
+			await page.waitForFunction(() =>
+				document.activeElement?.classList.contains("input-card"),
+			);
+			if (answer === "Use stage")
+				await pendingRequest.getByRole("button", { name: answer }).click();
+			else {
+				await pendingRequest
+					.getByRole("textbox", { name: "Answer" })
+					.fill(answer);
+				await pendingRequest
+					.getByRole("button", { name: "Reply", exact: true })
+					.click();
+			}
+			await page.waitForFunction(
+				() => document.querySelector(".badge")?.textContent === "completed",
+			);
+			assert.ok(
+				requests.some((request) =>
+					(request.messages as Array<{ role: string; content: unknown }>).some(
+						(entry) =>
+							entry.role === "tool" &&
+							JSON.stringify(entry.content).includes(answer),
+					),
+				),
+			);
+		}
+		console.log(
+			"PASS: pending approval and question navigation, suggested and freeform replies",
+		);
 		// Full Automatic genuinely executes an edit without a permission card.
+		await openComposerPanel(page, "Task permissions");
 		await page.getByLabel("Full Automatic", { exact: true }).click();
 		await page.waitForFunction(
 			() =>
@@ -831,6 +888,22 @@ try {
 			() => document.querySelector(".badge")?.textContent === "completed",
 		);
 		assert.equal(await readFile(target, "utf8"), "changed");
+		const editActivity = page
+			.locator("details.activity-group")
+			.filter({
+				has: page.locator("summary").filter({ hasText: "edit request" }),
+			})
+			.last();
+		await editActivity.waitFor();
+		assert.equal(
+			await editActivity.evaluate((node) => node.hasAttribute("open")),
+			false,
+		);
+		await editActivity.locator("summary").click();
+		assert.ok(
+			await editActivity.getByText("Tool: editor", { exact: true }).isVisible(),
+		);
+		await editActivity.locator("summary").click();
 		console.log("PASS: per-task approval denial and Full Automatic edit");
 		// Exercise the real worker's browser tool through the main-process bridge.
 		await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -882,6 +955,7 @@ try {
 			() => document.querySelector(".badge")?.textContent === "completed",
 		);
 		assert.equal(browserCalls, 1);
+		await openComposerPanel(page, "Task permissions");
 		await page.getByLabel("Web access", { exact: true }).click();
 		await page.waitForFunction(
 			() =>
@@ -899,6 +973,7 @@ try {
 			() => document.querySelector(".badge")?.textContent === "completed",
 		);
 		assert.equal(browserCalls, 1);
+		await openComposerPanel(page, "Task permissions");
 		await page.getByLabel("Full Automatic", { exact: true }).click();
 		await page.waitForFunction(
 			() =>
@@ -922,15 +997,9 @@ try {
 		await page
 			.getByRole("button", { name: "Attach files", exact: true })
 			.click();
-		await page.waitForFunction(
-			(path) =>
-				document
-					.querySelector<HTMLTextAreaElement>(
-						'textarea[aria-label="Message PlinyCode"]',
-					)
-					?.value.includes(JSON.stringify(path)),
-			target,
-		);
+		await page
+			.getByRole("button", { name: `Remove attachment ${target}`, exact: true })
+			.waitFor();
 		console.log(
 			"PASS: native file selection adds explicit file references to the prompt",
 		);
@@ -943,6 +1012,26 @@ try {
 		await page.waitForFunction(
 			() => document.querySelector(".badge")?.textContent === "completed",
 		);
+		await page
+			.locator(".message.user")
+			.last()
+			.getByTitle(target, { exact: true })
+			.waitFor();
+		const sent = await page.evaluate(async (id) => {
+			const { state } = await window.plinycode.invoke({ type: "snapshot" });
+			return state.tasks
+				.find((task) => task.id === id)
+				?.messages.filter((message) => message.role === "user")
+				.at(-1)?.text;
+		}, conversationId);
+		assert.ok(sent?.includes(JSON.stringify(target)));
+		await composer.press("ArrowUp");
+		assert.equal(await composer.inputValue(), "Test redaction");
+		await page
+			.getByRole("button", { name: `Remove attachment ${target}` })
+			.waitFor();
+		await composer.press("ArrowDown");
+		assert.equal(await composer.inputValue(), "");
 		assert.ok(!(await page.textContent("body"))?.includes(secret));
 		assert.ok(
 			!(await readFile(join(data, "state/state.json"), "utf8")).includes(
@@ -1355,6 +1444,7 @@ try {
 		);
 		assert.deepEqual(shared.folders, [folder, secondary]);
 		assert.equal(shared.worktree, false);
+		await openComposerPanel(page, "Task permissions");
 		await page.getByLabel("Full Automatic", { exact: true }).click();
 		await page.waitForFunction(
 			() =>
@@ -1562,6 +1652,7 @@ try {
 	await page
 		.getByRole("textbox", { name: "Message PlinyCode" })
 		.fill("Run in an isolated local worktree.");
+	await openComposerPanel(page, "Composer tools");
 	await page
 		.getByRole("combobox", { name: "Select agent" })
 		.selectOption("worktree-reviewer");
@@ -1684,7 +1775,33 @@ try {
 		),
 	);
 	await page.getByRole("button", { name: "Save project" }).click();
-	await page.getByRole("button", { name: "Create PR", exact: true }).click();
+	const reviewFolder = await page.evaluate(async () => {
+		const { state } = await window.plinycode.invoke({ type: "snapshot" });
+		const project = state.projects.find((item) => item.name === "git-project");
+		return state.tasks.find(
+			(item) => item.projectId === project?.id && item.worktree,
+		)?.cwd;
+	});
+	assert.ok(reviewFolder);
+	await writeFile(join(reviewFolder, "file.txt"), "reviewed change\n");
+	await writeFile(join(reviewFolder, "notes.txt"), "first line\nsecond line\n");
+	await page.getByRole("button", { name: "Review diff", exact: true }).click();
+	const review = page.getByRole("dialog", { name: "Changes in this task" });
+	await review.getByRole("heading", { name: "git-project 2 files" }).waitFor();
+	const patch = review.getByRole("table", { name: "Unified diff" });
+	await review.getByRole("button", { name: /file\.txt/ }).click();
+	await patch.getByText("-initial", { exact: true }).waitFor();
+	await patch.getByText("+reviewed change", { exact: true }).waitFor();
+	await review.getByRole("button", { name: /notes\.txt/ }).click();
+	const addedRow = patch.getByRole("row").filter({ hasText: "+second line" });
+	assert.equal(await addedRow.getByRole("cell").nth(1).innerText(), "2");
+	await review.getByText("main", { exact: true }).waitFor();
+	await page.screenshot({ path: join(data, "file-review.png") });
+	await review.getByRole("button", { name: "Create draft PR…" }).click();
+	assert.equal(
+		await page.getByLabel("Draft PR", { exact: true }).isChecked(),
+		true,
+	);
 	await page.getByLabel("PR target branch").waitFor();
 	await page.waitForFunction(
 		() =>

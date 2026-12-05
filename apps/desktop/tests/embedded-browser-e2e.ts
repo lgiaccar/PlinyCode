@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron } from "playwright";
 import type { BrowserAction } from "../src/browser-contracts";
+import { openComposerPanel } from "./fixtures/composer.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const scratch = resolve(root, "../../ai_output");
@@ -107,6 +108,7 @@ try {
 		await page
 			.getByRole("button", { name: "Create project", exact: true })
 			.click();
+		await openComposerPanel(page, "Task permissions");
 		await page.getByLabel("Full Automatic", { exact: true }).click();
 		await page.waitForFunction(
 			() =>
@@ -323,7 +325,23 @@ try {
 					size: win.getContentSize(),
 				};
 			});
-		await page.getByLabel("Browser width").fill("700");
+		const divider = page.getByRole("separator", {
+			name: "Resize browser pane",
+		});
+		await divider.focus();
+		await divider.press("Home");
+		assert.equal(await divider.getAttribute("aria-valuenow"), "300");
+		await divider.press("ArrowLeft");
+		assert.equal(await divider.getAttribute("aria-valuenow"), "320");
+		const handle = await divider.boundingBox();
+		assert.ok(handle);
+		const x = handle.x + handle.width / 2;
+		const y = handle.y + 32;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x - 64, y, { steps: 4 });
+		await page.mouse.up();
+		assert.equal(await divider.getAttribute("aria-valuenow"), "384");
 		await page.waitForTimeout(100);
 		const viewport = await page.locator(".browser-viewport").boundingBox();
 		assert.ok(viewport);
@@ -341,12 +359,44 @@ try {
 		await page.getByRole("button", { name: "Save defaults" }).click();
 		await page.waitForTimeout(100);
 		assert.equal((await native()).visible, true);
+		await openComposerPanel(page, "Composer tools");
+		await page.getByRole("button", { name: "Agents, skills & rules" }).click();
+		await page
+			.getByRole("dialog", { name: "Agents, skills and rules" })
+			.waitFor();
+		await page.waitForTimeout(100);
+		assert.equal((await native()).visible, false);
+		await page
+			.getByRole("dialog", { name: "Agents, skills and rules" })
+			.getByRole("button", { name: "Close", exact: true })
+			.click();
+		await page
+			.getByRole("button", { name: "Composer tools", exact: true })
+			.click();
+		await page.waitForTimeout(100);
+		assert.equal((await native()).visible, true);
 		await application.evaluate(({ BrowserWindow }) =>
-			BrowserWindow.getAllWindows()[0].setSize(1000, 750),
+			BrowserWindow.getAllWindows()[0].setContentSize(900, 600),
 		);
 		await page.waitForTimeout(100);
 		geometry = await native();
 		assert.ok(geometry.bounds.x + geometry.bounds.width <= geometry.size[0]);
+		const layout = await page.evaluate(() => ({
+			sidebar: document.querySelector<HTMLElement>(".sidebar")!.offsetWidth,
+			chat: document.querySelector("main")!.clientWidth,
+			transcript: document.querySelector(".conversation")!.clientHeight,
+			viewport: document.documentElement.clientWidth,
+			content: document.documentElement.scrollWidth,
+		}));
+		assert.ok(
+			layout.sidebar < 100 && layout.chat >= 400,
+			JSON.stringify(layout),
+		);
+		assert.ok(
+			layout.content <= layout.viewport && layout.transcript > 100,
+			JSON.stringify(layout),
+		);
+		await page.screenshot({ path: join(data, "laptop-split-view.png") });
 		await page.getByRole("button", { name: "Close browser" }).click();
 		assert.equal((await native()).visible, false);
 		await page.getByRole("button", { name: "Browser", exact: true }).click();
@@ -355,6 +405,7 @@ try {
 			`${origin}/page-two`,
 		);
 		console.log("PASS: right-pane resizing, modal layering, close and reopen");
+		await openComposerPanel(page, "Task permissions");
 		await page.getByLabel("Web access", { exact: true }).click();
 		await act({ operation: "navigate", url: `${origin}/page` }, true);
 		assert.equal(

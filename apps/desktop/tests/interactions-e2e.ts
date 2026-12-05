@@ -379,6 +379,17 @@ try {
 	await page.getByRole("button", { name: /^Send/ }).click();
 	await until(() => requests.length >= 4);
 	await composer.fill("Do not replay this automatically");
+	const queuedFile = join(project, "review notes.txt");
+	await application.evaluate(({ dialog }, path) => {
+		dialog.showOpenDialog = async () => ({
+			canceled: false,
+			filePaths: [path],
+		});
+	}, queuedFile);
+	await page.getByRole("button", { name: "Attach files", exact: true }).click();
+	await page
+		.getByRole("button", { name: `Remove attachment ${queuedFile}` })
+		.waitFor();
 	await page
 		.getByRole("button", { name: "Queue follow-up", exact: true })
 		.click();
@@ -396,6 +407,15 @@ try {
 	await page
 		.getByText("Not resent — review before sending", { exact: true })
 		.waitFor();
+	await page.getByRole("button", { name: "Move to draft" }).click();
+	await page
+		.getByRole("button", { name: `Remove attachment ${queuedFile}` })
+		.waitFor();
+	assert.equal(
+		await page.getByRole("textbox", { name: "Message PlinyCode" }).inputValue(),
+		"Do not replay this automatically",
+	);
+	await page.locator(".pending-message").waitFor({ state: "detached" });
 	assert.equal(requests.length, 4);
 	console.log(
 		"PASS: cancellation and restart preserve pending text without replaying it",

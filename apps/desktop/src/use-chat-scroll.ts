@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 /** Follow streaming only while at the bottom; remember each chat's reading position. */
 export function useChatScroll(id: string | undefined) {
@@ -8,6 +8,24 @@ export function useChatScroll(id: string | undefined) {
 	const following = useRef(true);
 	const layout = useRef({ height: 0, viewport: 0 });
 	const [away, setAway] = useState(false);
+	const reveal = useCallback(
+		(element: HTMLElement) => {
+			const node = container.current;
+			if (!node) return;
+			following.current = false;
+			element.focus({ preventScroll: true });
+			element.scrollIntoView({ block: "nearest" });
+			following.current =
+				node.scrollHeight - node.clientHeight - node.scrollTop < 48;
+			setAway(!following.current);
+			if (id)
+				positions.current.set(id, {
+					top: node.scrollTop,
+					follow: following.current,
+				});
+		},
+		[id],
+	);
 	function followLayout() {
 		const node = container.current;
 		if (!node) return;
@@ -68,5 +86,5 @@ export function useChatScroll(id: string | undefined) {
 			observer.disconnect();
 		};
 	}, [id]);
-	return { container, content, onScroll, away, jump };
+	return { container, content, onScroll, away, jump, reveal };
 }

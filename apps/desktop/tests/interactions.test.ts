@@ -26,11 +26,16 @@ test("drafts survive reopening and ignore stale writes and stale send clears", a
 	const a = randomUUID(),
 		b = randomUUID();
 	const store = new DraftStore(file);
-	store.save(a, { text: "A\nwith details", revision: 2 });
+	store.save(a, {
+		text: "A\nwith details",
+		revision: 2,
+		files: ["/tmp/example"],
+	});
 	store.save(b, { text: "B", revision: 1 });
 	store.save(a, { text: "stale", revision: 1 });
 	const reopened = new DraftStore(file);
 	expect(reopened.drafts[a].text).toBe("A\nwith details");
+	expect(reopened.drafts[a].files).toEqual(["/tmp/example"]);
 	const book = new DraftBook();
 	book.hydrate(reopened.drafts);
 	book.set(a, "newer");
@@ -179,3 +184,59 @@ test("cancellation and reopening hold pending messages without replay", async ()
 	manager.running.clear();
 	await manager.close();
 });
+
+test("pending inputs reject stale, blank and duplicate replies", async () => {
+	const directory = await folder();
+	const worker = join(directory, "ask.js");
+	await writeFile(
+		worker,
+		`
+import { createInterface } from 'node:readline';
+import { randomUUID } from 'node:crypto';
+const send = event => process.stdout.write(JSON.stringify(event) + '\\n');
+const question = randomUUID(), approval = randomUUID();
+createInterface({ input: process.stdin }).on('line', line => {
+  const command = JSON.parse(line);
+  if (command.type === 'run') send({ type:'input', id:question, kind:'question', text:'Where?', choices:['stage', 'secret-fixture-value'] });
+  if (command.type === 'reply' && command.id === question) send({ type:'input', id:approval, kind:'approval', text:'Allow?' });
+  if (command.type === 'reply' && command.id === approval) send({ type:'done', status:'completed', text:command.value });
+});
+`,
+	);
+	const store = new DesktopStore(join(directory, "state.json"));
+	const manager = new TaskManager(
+		store,
+		directory,
+		process.execPath,
+		worker,
+		() => {},
+		async () => "secret-fixture-value",
+	);
+	try {
+		const project = await manager.addProject(directory);
+		const task = manager.createTask(project.id, false);
+		manager.send(task.id, "ask");
+		await until(() => task.input?.kind === "question");
+		const question = task.input!.id;
+		expect(task.input!.choices).toEqual(["stage", "[REDACTED]"]);
+		expect(() => manager.reply(task.id, question, " ")).toThrow(
+			"Enter an answer",
+		);
+		manager.reply(task.id, question, "A custom branch");
+		expect(() => manager.reply(task.id, question, "two")).toThrow(
+			"no longer pending",
+		);
+		await until(() => task.input?.kind === "approval");
+		expect(() => manager.reply(task.id, question, "yes")).toThrow(
+			"no longer pending",
+		);
+		expect(() => manager.reply(task.id, task.input!.id, "maybe")).toThrow(
+			"Allow once",
+		);
+		manager.reply(task.id, task.input!.id, "no");
+		await until(() => task.status === "completed" && !manager.running.size);
+		expect(task.messages.at(-1)?.text).toBe("no");
+	} finally {
+		await manager.close();
+	}
+}, 60_000);

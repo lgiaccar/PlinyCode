@@ -48,7 +48,7 @@ setting off to see the collapsed sections again, including in saved chats.
 
 ## Agents, skills and rules
 
-The prompt's **Agents, skills & rules** button lists the custom agents, skills
+Under the composer's **Tools** control, **Agents, skills & rules** lists the custom agents, skills
 and rules discovered by the shared engine, including their source paths, workspace
 or global scope, disabled skills/rules, skill warnings and invalid agent files.
 Before a run it previews the next message's context; during a run it shows the
@@ -63,8 +63,9 @@ projects. Desktop saves these choices separately from the instruction files.
 A disabled custom agent is unavailable for delegation. Chats with that agent
 selected use **Generic Agent** until you enable it again.
 
-Select a custom agent from the **Agent** picker above the prompt, or choose
-**Generic Agent** for the default instructions. The choice is saved per chat,
+Select a custom agent from the **Agent** picker under **Tools**, or choose
+**Generic Agent** for the default instructions. When a custom agent is selected,
+its name appears on the **Tools** button. The choice is saved per chat,
 survives reopening and worktree creation, and can be changed between runs.
 Like the extension's conversation picker, this applies the agent's instructions
 while retaining the conversation's model and permission settings. A missing or
@@ -87,21 +88,21 @@ Open **Settings → Memory → Manage memories** to add, edit or remove entries.
 
 ## Windows one-click installer
 
-Download `PlinyCode-Desktop-Setup-0.1.20-x64.exe` from the
-[Desktop 0.1.20 release](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.20) and open it.
+Download `PlinyCode-Desktop-Setup-0.1.21-x64.exe` from the
+[Desktop 0.1.21 release](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.21) and open it.
 It installs for the current user without administrator rights, creates desktop
 and Start menu shortcuts, and launches PlinyCode when installation finishes.
 Electron and Bun are bundled; users do not need to install Node or Bun.
 
 This preview is unsigned, so Windows may display an unknown-publisher or
-SmartScreen warning. Desktop 0.1.20 checks for updates automatically and offers
+SmartScreen warning. Desktop 0.1.21 checks for updates automatically and offers
 **Download** and **Install and restart** in the sidebar. Installation waits until
 running tasks, background commands and PR operations have stopped. Checks can be
 disabled in Settings. Versions 0.1.0 and 0.1.1 need one manual upgrade to receive
 the updater. The [download and upgrade guide](desktop-install.md) explains the
 Windows, DEB and AppImage flows and how saved data is preserved.
 On first launch, configure a Pliny API key in Settings (or reuse CLI credentials).
-Git is still required for Git worktrees and PR publishing. Desktop 0.1.20 includes
+Git is still required for Git worktrees and PR publishing. Desktop 0.1.21 includes
 the right-side browser described below; existing Chrome/Edge sessions use the companion setup.
 
 Uninstall through Windows **Installed apps**. Conversation history and credentials
@@ -125,15 +126,15 @@ bundled worker runtime matches the host:
 bun -F @plinycode/desktop package:linux
 ```
 
-Install the Debian package with `sudo apt install ./PlinyCode-Desktop-0.1.20-x64.deb`;
+Install the Debian package with `sudo apt install ./PlinyCode-Desktop-0.1.21-x64.deb`;
 launch **PlinyCode Desktop** from the applications menu or run `plinycode-desktop`.
 Remove it with `sudo apt remove plinycode-desktop`. History remains under
 `~/.config/PlinyCode/desktop` (or your XDG configuration directory).
 
-For a portable installation, make `PlinyCode-Desktop-0.1.20-x64.AppImage` executable
+For a portable installation, make `PlinyCode-Desktop-0.1.21-x64.AppImage` executable
 and run it. The pinned AppImage runtime supports extraction on hosts where FUSE
 mounting is unavailable; use
-`APPIMAGE_EXTRACT_AND_RUN=1 ./PlinyCode-Desktop-0.1.20-x64.AppImage`.
+`APPIMAGE_EXTRACT_AND_RUN=1 ./PlinyCode-Desktop-0.1.21-x64.AppImage`.
 Ubuntu 24.04 AppArmor policy may require an administrator to allow user namespaces
 for the AppImage; prefer the installed Debian package. Do not disable the Chromium
 sandbox as a workaround.
@@ -211,18 +212,23 @@ commands must finish or stop before a project can be deleted.
   limits answer-model failover to your list. **Reset router to defaults**
   restores the built-in order for the selected profile. Click **Save defaults**
   to apply changes to the next routed call, including in an open chat.
-- Attach file references with the native file picker. The agent reads selected
-  paths using its normal file/image tools and the task's permissions; this does
-  not add document conversion or inline image previews.
-- Stream responses and see tool activity; answer questions and approve/deny tools.
-- Give each task its own permission checkboxes, initialized from app defaults.
-  Full Automatic selects every category and permits enabled tools automatically.
+- Attach files with the native picker. Selected filenames appear beside the draft.
+  Remove a filename to leave that file out. The agent receives the selected paths
+  and reads them using its normal tools and the chat's permissions.
+- Expand **Activity** to inspect individual tool calls and model routes in order.
+  Errors and pending approvals stay visible. **Suggesting a follow-up…** means
+  Desktop is preparing a possible next prompt after the answer has finished.
+- Use **Needs your input** in the sidebar to reach a waiting question or approval.
+  Select one of the agent's suggested answers or type your own reply.
+- Open the permission summary beside the draft to change which tools the chat
+  can use automatically. New chats inherit the app defaults. **Full Automatic**
+  selects every category.
 - Run independent tasks concurrently. Tasks using an ordinary project folder
   hold that folder for the whole run, including when a write needs approval later.
 - Git is optional. Ordinary folders run directly without initializing a repository,
   and tasks sharing a folder are serialized.
 - New Git chats work in the selected folder and see its uncommitted changes.
-  For a single-folder Git project, select **Run in worktree** below the prompt
+  For a single-folder Git project, select **Run in worktree** beside the edit destination
   before sending the first message to create an isolated checkout. The chat
   reuses that checkout on later turns. If checkout fails before the agent starts,
   you can clear the checkbox and retry in the project folder.
@@ -240,7 +246,9 @@ commands must finish or stop before a project can be deleted.
   remote default branch is discovered unless overridden; a separate checkbox
   explicitly permits using the last fetched revision. Missing remotes produce an
   actionable configuration error. PR publishing still requires a configured remote.
-- Review tracked changes and list new files; open the task folder externally.
+- Choose **Review diff** to browse changed files by project folder. Select a file
+  to inspect additions and removals with line numbers or preview a new text file.
+  For a worktree, the review shows the target branch and opens the draft PR form.
 - Save chat history and engine sessions. Send a new message after reopening to
   continue. A crashed active task is marked interrupted; it never restarts itself.
 - Unsent drafts stay separate when switching chats and survive app restarts. Delayed
@@ -299,7 +307,10 @@ commands must finish or stop before a project can be deleted.
 ### Right-side browser
 
 Choose **Browser** in the sidebar or ask the agent to open an HTTP/HTTPS URL.
-The pane has an address bar, back/forward, reload/stop and a width slider. Closing
+The pane has an address bar, back/forward and reload/stop. Drag the divider to
+resize the browser, or focus it and use the Left and Right arrow keys. Home and
+End select the smallest and largest available browser widths. At laptop widths
+the project sidebar becomes an icon rail so the conversation stays readable. Closing
 the pane hides it without discarding the page; app settings and review dialogs
 temporarily hide the native page so it cannot cover their controls.
 
@@ -425,7 +436,7 @@ PDF, Word, Excel and dedicated data processing are deferred.
 
 ## Improve prompt
 
-Click **Improve prompt** beside Send to rewrite the draft for spelling and clarity
+Open **Tools** in the composer and choose **Improve prompt** to rewrite the draft for spelling and clarity
 using a free utility model. It sends only the draft, with no conversation history
 or tools, and does not execute or send your request. **Undo improvement** restores
 the original. Editing, sending or changing chats invalidates pending rewrites so

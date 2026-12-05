@@ -9,8 +9,9 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { taskChanges, taskFilePreview } from "../src/change-review";
 import { actionSchema } from "../src/contracts";
-import { git, taskDiff } from "../src/git";
+import { git } from "../src/git";
 import { TaskManager } from "../src/manager";
 import {
 	projectFolders,
@@ -222,14 +223,67 @@ test("diff review includes changes from each Git root", async () => {
 		}
 		const project = await manager.addProject(folders.slice(0, 2));
 		const task = manager.createTask(project.id, true);
-		const diff = await taskDiff(task);
+		const groups = await taskChanges(task, project);
 		for (const [index, folder] of folders.slice(0, 2).entries()) {
-			expect(diff).toContain(`Folder: ${folder}`);
-			expect(diff).toContain(`+updated-${index}`);
+			expect(groups[index]).toEqual({
+				folder,
+				files: [{ path: "file.txt", status: "M", added: 1, deleted: 1 }],
+			});
+			const preview = await taskFilePreview(
+				task,
+				project,
+				index,
+				"file.txt",
+				false,
+			);
+			expect(preview.patch).toContain(`+updated-${index}`);
 			expect(await readFile(join(folder, "file.txt"), "utf8")).toBe(
 				`updated-${index}\n`,
 			);
 		}
+	} finally {
+		await manager.close();
+	}
+}, 30_000);
+
+test("a staged deletion and its untracked replacement have separate file previews", async () => {
+	const {
+		manager,
+		folders: [folder],
+	} = await fixture();
+	try {
+		await git(folder, ["init"]);
+		const path = "notes.txt";
+		await writeFile(join(folder, path), "old contents\n");
+		await git(folder, ["add", path]);
+		await git(folder, [
+			"-c",
+			"user.name=Fixture",
+			"-c",
+			"user.email=fixture@example.invalid",
+			"commit",
+			"-m",
+			"original",
+		]);
+		await git(folder, ["rm", "--cached", path]);
+		await writeFile(join(folder, path), "new contents\n");
+		const project = await manager.addProject(folder);
+		const task = manager.createTask(project.id, false);
+		const [group] = await taskChanges(task, project);
+		expect(group.files).toEqual([
+			{ path, status: "D", added: 0, deleted: 1 },
+			{ path, status: "?" },
+		]);
+		expect(
+			(await taskFilePreview(task, project, 0, path, false)).patch,
+		).toContain("-old contents");
+		expect(
+			(await taskFilePreview(task, project, 0, path, true)).patch,
+		).toContain("+new contents");
+		await git(folder, ["add", path]);
+		expect(
+			(await taskFilePreview(task, project, 0, path, true)).message,
+		).toContain("no longer untracked");
 	} finally {
 		await manager.close();
 	}

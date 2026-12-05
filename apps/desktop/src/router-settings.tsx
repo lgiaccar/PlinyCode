@@ -11,22 +11,25 @@ function optionLabel(model: DesktopModelCatalog["models"][number]) {
 
 export function ModelPicker({
 	catalog,
+	compact = false,
 	value,
 	disabled,
 	label,
 	onChange,
 }: {
 	catalog?: DesktopModelCatalog;
+	compact?: boolean;
 	value: string;
 	disabled?: boolean;
 	label: string;
 	onChange: (id: string) => void;
 }) {
 	return (
-		<label>
-			{label}{" "}
+		<label className={compact ? "composer-model" : undefined}>
+			{!compact && label}{" "}
 			<select
 				aria-label={label}
+				title={compact ? `Model · ${value}` : undefined}
 				value={value}
 				disabled={disabled || !catalog}
 				onChange={(event) => onChange(event.target.value)}
@@ -40,7 +43,7 @@ export function ModelPicker({
 							.filter((model) => model.group === group)
 							.map((model) => (
 								<option key={model.id} value={model.id}>
-									{optionLabel(model)}
+									{compact ? model.label : optionLabel(model)}
 								</option>
 							))}
 					</optgroup>

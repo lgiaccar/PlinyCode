@@ -79,7 +79,7 @@ export function useNextPrompt(
 		canGenerate: !!key && !blocked && !browsingHistory,
 		feedback:
 			visible?.status === "pending"
-				? "Generating…"
+				? "Suggesting a follow-up…"
 				: visible?.status === "error"
 					? "Couldn’t generate—retry."
 					: visible?.status === "empty"
