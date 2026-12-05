@@ -391,6 +391,23 @@ h1 {
 .message del {
 	color: #8b9c90;
 }
+.message blockquote {
+	margin: 8px 0;
+	padding: 2px 0 2px 12px;
+	border-left: 3px solid #4f5f53;
+	color: #b8c2bb;
+}
+.message :not(pre) > code {
+	background: #232a28;
+	border-radius: 4px;
+	padding: 1px 5px;
+	font-size: 0.92em;
+}
+.message hr {
+	border: 0;
+	border-top: 1px solid #3a443e;
+	margin: 14px 0;
+}
 pre {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
