@@ -48,4 +48,24 @@ test("only completed matching turns can request a tool-free suggestion", async (
 	expect(requests[0]).toHaveLength(2);
 	expect(JSON.stringify(requests)).not.toContain("tool output excluded");
 	expect(JSON.stringify(requests)).toContain("Fix parsing");
+	task.messages.push(
+		{ id: "follow-up", role: "user", text: "Check the tests", at: 1 },
+		{ id: "thinking", role: "thinking", text: "Reading tests", at: 2 },
+	);
+	expect(await service.suggest(task, "answer", "key")).toEqual({
+		status: "error",
+		prompts: [],
+	});
+	task.messages.push({
+		id: "follow-up-answer",
+		role: "assistant",
+		text: "The tests pass.",
+		at: 3,
+	});
+	expect(await service.suggest(task, "follow-up-answer", "key")).toEqual({
+		status: "ready",
+		prompts: ["Add regression tests."],
+	});
+	expect(requests).toHaveLength(3);
+	expect(JSON.stringify(requests)).not.toContain("Reading tests");
 });

@@ -17,9 +17,14 @@ const requests: Array<{
 	body: Record<string, unknown>;
 	output: ServerResponse;
 }> = [];
-function chunk(output: ServerResponse, text: string, done = false) {
+function chunk(
+	output: ServerResponse,
+	content: string | { reasoning_content: string },
+	done = false,
+) {
+	const delta = done ? {} : typeof content === "string" ? { content } : content;
 	output.write(
-		`data: ${JSON.stringify({ id: "fixture", object: "chat.completion.chunk", choices: [{ index: 0, delta: done ? {} : { content: text }, finish_reason: done ? "stop" : null }] })}\n\n`,
+		`data: ${JSON.stringify({ id: "fixture", object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason: done ? "stop" : null }] })}\n\n`,
 	);
 	if (done) output.end("data: [DONE]\n\n");
 }
@@ -82,6 +87,21 @@ try {
 	await composer.fill("Start the original task");
 	await page.getByRole("button", { name: /^Send/ }).click();
 	await until(() => requests.length === 1);
+	const thinking = page.locator("details.thinking");
+	const reasoning = "Checking the fixture [REDACTED] before replying.";
+	chunk(requests[0].output, {
+		reasoning_content: "Checking the fixture interaction-",
+	});
+	await thinking.locator("summary").waitFor();
+	assert.equal(await thinking.getAttribute("open"), null);
+	await thinking.locator("summary").press("Enter");
+	await thinking.getByText("Checking the fixture", { exact: true }).waitFor();
+	chunk(requests[0].output, {
+		reasoning_content: "fixture-key before replying.",
+	});
+	await thinking.getByText(reasoning, { exact: true }).waitFor();
+	await thinking.locator("summary").press("Space");
+	assert.equal(await thinking.getAttribute("open"), null);
 	chunk(
 		requests[0].output,
 		Array.from(
@@ -181,6 +201,15 @@ try {
 	chunk(requests[2].output, "Follow-up completed.");
 	chunk(requests[2].output, "", true);
 	await page.locator("header .badge.completed").waitFor();
+	assert.equal(await thinking.count(), 1);
+	assert.equal(await thinking.getAttribute("open"), null);
+	assert.equal(
+		await page
+			.locator(".message.assistant")
+			.filter({ hasText: reasoning })
+			.count(),
+		0,
+	);
 	assert.equal(await page.locator(".pending-message").count(), 0);
 	assert.equal(
 		await page
@@ -277,6 +306,13 @@ try {
 					'textarea[aria-label="Message PlinyCode"]',
 				) as HTMLTextAreaElement
 			)?.value === "Draft A saved immediately before closing",
+	);
+	const savedThinking = page.locator("details.thinking");
+	assert.equal(await savedThinking.getAttribute("open"), null);
+	await savedThinking.locator("summary").click();
+	await savedThinking.getByText(reasoning, { exact: true }).waitFor();
+	console.log(
+		"PASS: reasoning streams into a collapsed keyboard disclosure, redacts split credentials, and reopens after restart",
 	);
 	await page.locator(".chat-link").nth(0).click();
 	await page.waitForFunction(

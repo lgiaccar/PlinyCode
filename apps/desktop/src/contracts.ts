@@ -77,7 +77,7 @@ export interface Project {
 }
 export interface Message {
 	id: string;
-	role: "user" | "assistant" | "activity";
+	role: "user" | "assistant" | "thinking" | "activity";
 	text: string;
 	at: number;
 }
@@ -167,6 +167,15 @@ export const freshState = (): State => ({
 });
 export const active = (task: Task) =>
 	["preparing", "queued", "running", "needs_input"].includes(task.status);
+export function completedAnswerId(task?: Task): string | undefined {
+	if (task?.status !== "completed") return;
+	for (let i = task.messages.length - 1; i >= 0; i--) {
+		const message = task.messages[i];
+		if (message.role === "user") break;
+		if (message.role === "assistant")
+			return message.text.trim() ? message.id : undefined;
+	}
+}
 export const actionSchema = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("setContextEnabled"),
@@ -403,7 +412,7 @@ export type WorkerEvent =
 			command?: string;
 			commandId?: string;
 	  }
-	| { type: "text"; text: string }
+	| { type: "text" | "thinking"; text: string; start?: boolean }
 	| { type: "activity"; text: string }
 	| { type: "input"; id: string; kind: "approval" | "question"; text: string }
 	| {

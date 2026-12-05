@@ -3,7 +3,7 @@ import {
 	type NextPromptResult,
 	NextPromptSuggestions,
 } from "@plinycode/shared";
-import type { Task } from "./contracts";
+import { completedAnswerId, type Task } from "./contracts";
 import { IMPROVE_MODEL } from "./prompt-improver";
 export class DesktopNextPrompt {
 	private suggestions = new NextPromptSuggestions();
@@ -17,16 +17,7 @@ export class DesktopNextPrompt {
 		apiKey: string,
 		force = false,
 	): Promise<NextPromptResult> {
-		const last = task.messages
-			.slice()
-			.reverse()
-			.find((message) => message.role === "assistant");
-		if (
-			task.status !== "completed" ||
-			!last?.text ||
-			last.id !== messageId ||
-			!apiKey
-		)
+		if (completedAnswerId(task) !== messageId || !apiKey)
 			return { status: "error", prompts: [] };
 		const turns = task.messages
 			.filter(
