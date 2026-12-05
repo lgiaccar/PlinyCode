@@ -105,7 +105,7 @@ test("custom conversation titles survive the first prompt and persist across reo
 	}
 });
 test("rename requests accept a trimmed single-line title", () => {
-	const action = { type: "renameTask", id: crypto.randomUUID() };
+	const action = { type: "renameTask", id: crypto.randomUUID() } as const;
 	expect(actionSchema.parse({ ...action, title: "  日本語 🗂  " })).toEqual({
 		...action,
 		title: "日本語 🗂",

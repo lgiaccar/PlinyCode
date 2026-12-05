@@ -134,7 +134,40 @@ try {
 		() => document.querySelectorAll(".chat-link").length === 2,
 	);
 	assert.deepEqual((await snapshot()).tasks[0].folders, folders.slice(1));
-	await page.locator(".chat-link").nth(1).click();
+	const originalChat = page.locator(".chat-row").nth(1);
+	const rename = originalChat.getByRole("button", { name: "Rename chat" });
+	await rename.click();
+	const renameDialog = page.getByRole("dialog", { name: "Rename chat" });
+	const name = renameDialog.getByRole("textbox", { name: "Chat name" });
+	assert.equal(await name.inputValue(), "New conversation");
+	await name.fill(" ");
+	assert.equal(
+		await renameDialog.getByRole("button", { name: "Save" }).isEnabled(),
+		false,
+	);
+	await name.press("Escape");
+	await renameDialog.waitFor({ state: "hidden" });
+	assert.equal(
+		(await snapshot()).tasks.find((task) => task.id === chatId)?.title,
+		"New conversation",
+	);
+	await rename.click();
+	await name.fill("  Assembly review  ");
+	await name.press("Enter");
+	await renameDialog.waitFor({ state: "hidden" });
+	const renamedChat = page.getByRole("button", {
+		name: "Assembly review",
+		exact: true,
+	});
+	await renamedChat.waitFor();
+	assert.equal(
+		await page.locator(".chat-link.selected").innerText(),
+		"New conversation",
+	);
+	await renamedChat.click();
+	await page
+		.getByRole("heading", { name: "Assembly review", exact: true })
+		.waitFor();
 	assert.equal(
 		await page.getByRole("textbox", { name: "Message PlinyCode" }).inputValue(),
 		"Preserve my unsent draft",
@@ -157,7 +190,10 @@ try {
 	await application.close();
 	application = await launch();
 	page = await application.firstWindow();
-	await page.locator(".archived-projects .chat-link").nth(1).click();
+	await page
+		.locator(".archived-projects")
+		.getByRole("button", { name: "Assembly review", exact: true })
+		.click();
 	assert.equal(
 		await page.getByRole("textbox", { name: "Message PlinyCode" }).inputValue(),
 		"Preserve my unsent draft",
