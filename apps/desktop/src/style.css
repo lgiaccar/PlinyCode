@@ -131,17 +131,37 @@ p {
 	border: 0;
 	background: transparent;
 }
+.chat-row {
+	display: flex;
+	align-items: center;
+	margin: 3px 0;
+	gap: 2px;
+}
 .chat-link {
 	display: flex;
 	align-items: center;
 	gap: 9px;
 	border: 0;
-	width: 100%;
+	flex: 1;
+	min-width: 0;
 	padding: 10px;
 	text-align: left;
 	background: transparent;
 	font-size: 13px;
-	margin: 3px 0;
+}
+.rename-chat {
+	background: transparent;
+	border: 0;
+	min-width: 28px;
+	min-height: 28px;
+	padding: 4px 6px;
+	color: #aab3ae;
+	font-size: 15px;
+}
+.rename-chat:hover,
+.rename-chat:focus-visible {
+	background: #343b3d;
+	color: #e8e7e2;
 }
 .chat-link span:nth-child(2) {
 	overflow: hidden;
@@ -199,6 +219,7 @@ h1 {
 	margin: 6px 0 0;
 	font-size: 20px;
 	font-weight: 500;
+	overflow-wrap: anywhere;
 }
 .eyebrow {
 	font-size: 10px;
@@ -546,6 +567,13 @@ pre {
 .modal h2 {
 	margin-top: 0;
 	font-weight: 500;
+}
+.rename-chat-dialog {
+	width: min(390px, 90vw);
+	color: inherit;
+}
+.rename-chat-dialog::backdrop {
+	background: #0009;
 }
 .modal p {
 	color: #a7b4aa;

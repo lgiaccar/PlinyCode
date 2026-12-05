@@ -564,6 +564,12 @@ export class TaskManager {
 		this.changed();
 		return task;
 	}
+	renameTask(id: string, title: string) {
+		const task = this.task(id);
+		task.title = title;
+		task.titleEdited = true;
+		this.changed();
+	}
 	setWorktree(id: string, worktree: boolean) {
 		const task = this.task(id);
 		if (
@@ -617,7 +623,10 @@ export class TaskManager {
 			throw new Error(
 				"Wait for this task to stop before sending another message.",
 			);
-		if (!task.messages.some((entry) => entry.role === "user"))
+		if (
+			!task.titleEdited &&
+			!task.messages.some((entry) => entry.role === "user")
+		)
 			task.title = prompt.split("\n")[0].slice(0, 70);
 		task.messages.push(message("user", prompt));
 		task.updatedAt = Date.now();
