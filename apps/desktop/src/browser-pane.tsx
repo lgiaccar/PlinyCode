@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { DesktopIcon } from "./desktop-icon";
 import type {
 	EmbeddedBrowserCommand,
 	EmbeddedBrowserState,
@@ -38,8 +45,32 @@ export function BrowserPane({
 }) {
 	const { state, command, error } = browser;
 	const [address, setAddress] = useState("");
-	const [width, setWidth] = useState(520);
+	const minWidth = 300;
+	const [preferredWidth, setPreferredWidth] = useState(520);
+	const [maxWidth, setMaxWidth] = useState(520);
+	const width = Math.min(maxWidth, Math.max(minWidth, preferredWidth));
+	const pane = useRef<HTMLElement>(null);
+	const dragStart = useRef<{ x: number; width: number }>();
+	const [dragging, setDragging] = useState(false);
 	const viewport = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		if (!state?.visible) return;
+		const app = pane.current?.parentElement;
+		const sidebar = app?.querySelector(".sidebar");
+		if (!app || !sidebar) return;
+		const measure = () => {
+			// Leave room for chat while accounting for the actual navigation width.
+			const available = app.clientWidth - sidebar.getBoundingClientRect().width;
+			setMaxWidth(
+				Math.max(minWidth, Math.min(1000, Math.floor(available - 400))),
+			);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(app);
+		observer.observe(sidebar);
+		return () => observer.disconnect();
+	}, [state?.visible]);
 	useEffect(() => {
 		setAddress(state?.url ?? "");
 	}, [state?.url]);
@@ -56,7 +87,7 @@ export function BrowserPane({
 						y: rect?.y ?? 0,
 						width: rect?.width ?? 0,
 						height: rect?.height ?? 0,
-						visible: !!state?.visible && !covered,
+						visible: !!state?.visible && !covered && !dragging,
 					},
 				})
 				.catch(() => {});
@@ -69,18 +100,80 @@ export function BrowserPane({
 			observer.disconnect();
 			window.removeEventListener("resize", update);
 		};
-	}, [state?.visible, covered]);
+	}, [state?.visible, covered, dragging]);
 	if (!state?.visible) return null;
 	return (
-		<aside className="browser-pane" aria-label="Browser" style={{ width }}>
+		<aside
+			ref={pane}
+			className="browser-pane"
+			aria-label="Browser"
+			style={{ width }}
+		>
+			<hr
+				className="browser-divider"
+				tabIndex={0}
+				aria-label="Resize browser pane"
+				aria-controls="desktop-browser-page"
+				aria-orientation="vertical"
+				aria-valuemin={minWidth}
+				aria-valuemax={maxWidth}
+				aria-valuenow={width}
+				aria-valuetext={`${width} pixels wide`}
+				title="Resize browser pane · Left or Right arrow"
+				onPointerDown={(event) => {
+					if (event.button !== 0 || !event.isPrimary) return;
+					event.currentTarget.focus();
+					event.currentTarget.setPointerCapture(event.pointerId);
+					dragStart.current = { x: event.clientX, width };
+					setDragging(true);
+				}}
+				onPointerMove={(event) => {
+					if (
+						!dragStart.current ||
+						!event.currentTarget.hasPointerCapture(event.pointerId)
+					)
+						return;
+					const next =
+						dragStart.current.width + dragStart.current.x - event.clientX;
+					setPreferredWidth(
+						Math.min(maxWidth, Math.max(minWidth, Math.round(next))),
+					);
+				}}
+				onLostPointerCapture={() => {
+					dragStart.current = undefined;
+					setDragging(false);
+				}}
+				onKeyDown={(event) => {
+					let next: number;
+					switch (event.key) {
+						case "ArrowLeft":
+							next = width + 20;
+							break;
+						case "ArrowRight":
+							next = width - 20;
+							break;
+						case "Home":
+							next = minWidth;
+							break;
+						case "End":
+							next = maxWidth;
+							break;
+						default:
+							return;
+					}
+					event.preventDefault();
+					setPreferredWidth(Math.min(maxWidth, Math.max(minWidth, next)));
+				}}
+			/>
 			<div className="browser-heading">
 				<strong title={state.title}>{state.title || "Browser"}</strong>
 				<button
 					type="button"
 					aria-label="Close browser"
+					title="Close browser"
 					onClick={() => command({ operation: "show", visible: false })}
 				>
-					Close
+					<DesktopIcon name="x" />
 				</button>
 			</div>
 			<form
@@ -97,27 +190,30 @@ export function BrowserPane({
 				<button
 					type="button"
 					aria-label="Browser back"
+					title="Back"
 					disabled={!state.canGoBack}
 					onClick={() => command({ operation: "back" })}
 				>
-					←
+					<DesktopIcon name="arrow-left" />
 				</button>
 				<button
 					type="button"
 					aria-label="Browser forward"
+					title="Forward"
 					disabled={!state.canGoForward}
 					onClick={() => command({ operation: "forward" })}
 				>
-					→
+					<DesktopIcon name="arrow-right" />
 				</button>
 				<button
 					type="button"
 					aria-label={state.loading ? "Stop loading browser" : "Reload browser"}
+					title={state.loading ? "Stop loading" : "Reload"}
 					onClick={() =>
 						command({ operation: state.loading ? "stop" : "reload" })
 					}
 				>
-					{state.loading ? "Stop" : "↻"}
+					<DesktopIcon name={state.loading ? "square" : "rotate-cw"} />
 				</button>
 				<input
 					aria-label="Browser address"
@@ -143,25 +239,17 @@ export function BrowserPane({
 				>
 					{state.manual ? "Allow agent" : "Take control"}
 				</button>
-				<label>
-					Width{" "}
-					<input
-						aria-label="Browser width"
-						type="range"
-						min="320"
-						max="1000"
-						step="20"
-						value={width}
-						onChange={(event) => setWidth(Number(event.target.value))}
-					/>
-				</label>
 			</div>
 			{(error || state.error) && (
 				<div className="browser-error" role="alert">
 					{error || state.error}
 				</div>
 			)}
-			<div className="browser-viewport" ref={viewport}>
+			<div
+				className="browser-viewport"
+				id="desktop-browser-page"
+				ref={viewport}
+			>
 				{!state.url && (
 					<p>
 						Open a website here, or ask PlinyCode to browse.

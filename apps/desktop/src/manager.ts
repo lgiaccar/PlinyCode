@@ -915,7 +915,10 @@ export class TaskManager {
 					this.streamed();
 				}
 				if (event.type === "activity") {
-					task.messages.push(message("activity", redact(event.text)));
+					task.messages.push({
+						...message("activity", redact(event.text)),
+						activityKind: event.activityKind,
+					});
 					this.streamed();
 				}
 				if (event.type === "input" && !run.controller.signal.aborted) {
@@ -923,6 +926,10 @@ export class TaskManager {
 						id: event.id,
 						kind: event.kind,
 						text: redact(event.text),
+						choices:
+							event.kind === "question"
+								? event.choices?.map(redact)
+								: undefined,
 					};
 					task.status = "needs_input";
 					this.changed();
@@ -992,6 +999,9 @@ export class TaskManager {
 			run.controller.signal.aborted
 		)
 			throw new Error("This question is no longer pending.");
+		if (task.input.kind === "approval" && value !== "yes" && value !== "no")
+			throw new Error("Choose Allow once or Deny for this request.");
+		if (!value.trim()) throw new Error("Enter an answer before replying.");
 		run.child.stdin.write(
 			`${JSON.stringify({ type: "reply", id: inputId, value })}\n`,
 		);

@@ -79,22 +79,24 @@ try {
 		).releaseAttachment?.(),
 	);
 	await page.locator(".chat-link").nth(1).click();
-	await page.waitForFunction(() =>
-		(
-			document.querySelector(
-				'textarea[aria-label="Message PlinyCode"]',
-			) as HTMLTextAreaElement
-		)?.value.includes("fixture-selected-file.txt"),
-	);
-	assert.ok(
-		(await composer.inputValue()).startsWith("Draft A\nKeep my details."),
-	);
+	const attachment = page.getByRole("button", {
+		name: "Remove attachment fixture-selected-file.txt",
+	});
+	await attachment.waitFor();
+	assert.equal(await composer.inputValue(), "Draft A\nKeep my details.");
 	await page.locator(".chat-link").nth(0).click();
 	assert.equal(
 		await composer.inputValue(),
 		"Draft B",
 		"Late attachments must not overwrite another chat's draft",
 	);
+	assert.equal(await attachment.count(), 0);
+	await page.reload();
+	await page.locator(".chat-link").nth(1).click();
+	await attachment.waitFor();
+	await attachment.click();
+	await attachment.waitFor({ state: "detached" });
+	assert.equal(await composer.inputValue(), "Draft A\nKeep my details.");
 	await page.screenshot({ path: join(data, "drafts.png") });
 	console.log(
 		"PASS: isolated per-chat drafts survive switching and delayed file selection",

@@ -11,6 +11,25 @@ export function git(
 	signal?: AbortSignal,
 	timeout = 120_000,
 ): Promise<string> {
+	return gitOutput(cwd, args, { signal, timeout }).then((output) =>
+		output.trim(),
+	);
+}
+
+/** Preserve Git's NUL-delimited paths and whitespace in patch lines. */
+export function gitOutput(
+	cwd: string,
+	args: string[],
+	{
+		signal,
+		timeout = 120_000,
+		maxBuffer = 4 * 1024 * 1024,
+	}: {
+		signal?: AbortSignal;
+		timeout?: number;
+		maxBuffer?: number;
+	} = {},
+): Promise<string> {
 	return new Promise((accept, reject) =>
 		execFile(
 			"git",
@@ -21,15 +40,19 @@ export function git(
 				cwd,
 				windowsHide: true,
 				timeout,
-				maxBuffer: 4 * 1024 * 1024,
+				maxBuffer,
 				signal,
 				env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
 			},
 			(error, stdout, stderr) =>
 				error
-					? reject(new Error(stderr.trim() || error.message))
-					: accept(stdout.trim()),
-		),
+					? reject(
+							Object.assign(new Error(stderr.trim() || error.message), {
+								code: error.code,
+							}),
+						)
+					: accept(stdout),
+		).stdin?.end(),
 	);
 }
 export async function isGit(path: string) {
@@ -198,37 +221,4 @@ export async function prepareWorktree(
 	} finally {
 		if (preparing.get(root) === operation) preparing.delete(root);
 	}
-}
-
-export async function taskDiff(task: Task): Promise<string> {
-	if (!task.worktree && task.folders && task.folders.length > 1) {
-		const sections: string[] = [];
-		for (const folder of task.folders) {
-			try {
-				sections.push(
-					`Folder: ${folder}\n${await taskDiff({ ...task, folders: undefined, cwd: folder })}`,
-				);
-			} catch (error) {
-				sections.push(
-					`Folder: ${folder}\nUnable to review: ${error instanceof Error ? error.message : String(error)}`,
-				);
-			}
-		}
-		return sections.join("\n\n");
-	}
-	if (!task.cwd) return "No working folder has been prepared.";
-	if (!(await isGit(task.cwd))) return "Diff review requires a Git repository.";
-	const diff = await git(task.cwd, [
-		"diff",
-		"--no-ext-diff",
-		"--no-textconv",
-		task.baseCommit ?? "HEAD",
-		"--",
-	]);
-	const untracked = await git(task.cwd, [
-		"ls-files",
-		"--others",
-		"--exclude-standard",
-	]);
-	return `${diff || "No tracked changes."}${untracked ? `\n\nNew untracked files (open the folder to inspect):\n${untracked}` : ""}`;
 }

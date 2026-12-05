@@ -30,6 +30,7 @@ import {
 } from "@plinycode/shared/node";
 import { z } from "zod";
 import { browserActionSchema } from "./browser-contracts";
+import { toolFailure } from "./chat-activity";
 import type { Permissions, RunInput, WorkerEvent } from "./contracts";
 import { restartSeed } from "./history";
 import { guardHostLifetime } from "./host-lifetime";
@@ -181,14 +182,22 @@ const integrationTools = [
 	),
 ];
 let questions = Promise.resolve("");
-function ask(kind: "approval" | "question", text: string): Promise<string> {
-	questions = questions.then(() => askNext(kind, text));
+function ask(
+	kind: "approval" | "question",
+	text: string,
+	choices?: string[],
+): Promise<string> {
+	questions = questions.then(() => askNext(kind, text, choices));
 	return questions;
 }
-function askNext(kind: "approval" | "question", text: string) {
+function askNext(
+	kind: "approval" | "question",
+	text: string,
+	choices?: string[],
+) {
 	if (cancelled) return Promise.resolve("no");
 	const id = randomUUID();
-	send({ type: "input", id, kind, text });
+	send({ type: "input", id, kind, text, choices });
 	return new Promise<string>((accept) => pending.set(id, accept));
 }
 async function run(input: RunInput) {
@@ -238,7 +247,8 @@ async function run(input: RunInput) {
 		const logger = {
 			debug: () => {},
 			log: () => {},
-			error: (text: string) => send({ type: "activity", text: clean(text) }),
+			error: (text: string) =>
+				send({ type: "activity", activityKind: "error", text: clean(text) }),
 		};
 		setSdkLogger(logger);
 		const catalog = await getModelsForProvider("pliny", { filter: "chat" });
@@ -267,10 +277,7 @@ async function run(input: RunInput) {
 				}),
 				toolExecutors: {
 					askQuestion: async (question, choices) =>
-						ask(
-							"question",
-							`${question}${choices.length ? `\n${choices.join(" / ")}` : ""}`,
-						),
+						ask("question", clean(question), choices.map(clean)),
 				},
 			},
 		});
@@ -348,7 +355,23 @@ async function run(input: RunInput) {
 			if (item.type === "error") finishReason = "error";
 			reply.accept(item);
 			if (item.type === "content_start" && item.contentType === "tool")
-				send({ type: "activity", text: `Tool: ${item.toolName}` });
+				send({
+					type: "activity",
+					activityKind: "tool",
+					text: `Tool: ${clean(item.toolName ?? "unknown")}`,
+				});
+			if (item.type === "content_end" && item.contentType === "tool") {
+				const failure = toolFailure(item.output, item.error);
+				if (failure)
+					send({
+						type: "activity",
+						activityKind: "error",
+						text: clean(`${item.toolName ?? "Tool"} failed: ${failure}`).slice(
+							0,
+							4000,
+						),
+					});
+			}
 		});
 		const config: CoreSessionConfig = {
 			configuredAgents: context.configs,
@@ -394,6 +417,7 @@ async function run(input: RunInput) {
 						if (event.kind === "start")
 							send({
 								type: "activity",
+								activityKind: "route",
 								text: `${spec.label} → ${event.modelId}`,
 							});
 					},

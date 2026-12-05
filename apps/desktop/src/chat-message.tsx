@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { AttachedFiles } from "./attached-files";
 import type { Action, Message } from "./contracts";
+import { draftPrompt, splitDraftPrompt } from "./drafts";
 import { webLink } from "./links";
 
 export function ChatMessage({
@@ -16,7 +18,11 @@ export function ChatMessage({
 	invoke: (action: Action) => Promise<boolean>;
 }) {
 	const [editing, setEditing] = useState(false);
-	const [text, setText] = useState(entry.text);
+	const original = useMemo(
+		() => (entry.role === "user" ? splitDraftPrompt(entry.text) : { text: "" }),
+		[entry.role, entry.text],
+	);
+	const [edit, setEdit] = useState(original);
 	const [copied, setCopied] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 	return (
@@ -46,7 +52,7 @@ export function ChatMessage({
 							type="button"
 							disabled={busy || submitting}
 							onClick={() => {
-								setText(entry.text);
+								setEdit(original);
 								setEditing(true);
 							}}
 						>
@@ -67,7 +73,7 @@ export function ChatMessage({
 									type: "restartFrom",
 									id: taskId,
 									messageId: entry.id,
-									prompt: text,
+									prompt: draftPrompt(edit),
 								})
 							)
 								setEditing(false);
@@ -78,15 +84,30 @@ export function ChatMessage({
 				>
 					<textarea
 						aria-label="Edit earlier prompt"
-						value={text}
-						onChange={(event) => setText(event.target.value)}
+						value={edit.text}
+						onChange={(event) => setEdit({ ...edit, text: event.target.value })}
 						disabled={submitting}
+					/>
+					<AttachedFiles
+						files={edit.files}
+						disabled={submitting}
+						remove={(path) =>
+							setEdit({
+								...edit,
+								files: edit.files?.filter((file) => file !== path),
+							})
+						}
 					/>
 					<p>
 						Restart replaces this prompt and removes later messages from the
 						conversation. Files and external actions are not undone.
 					</p>
-					<button type="submit" disabled={busy || submitting || !text.trim()}>
+					<button
+						type="submit"
+						disabled={
+							busy || submitting || (!edit.text.trim() && !edit.files?.length)
+						}
+					>
 						Restart from here
 					</button>{" "}
 					<button
@@ -98,7 +119,10 @@ export function ChatMessage({
 					</button>
 				</form>
 			) : entry.role === "user" ? (
-				<div className="prompt-text">{entry.text}</div>
+				<>
+					<div className="prompt-text">{original.text}</div>
+					<AttachedFiles files={original.files} />
+				</>
 			) : (
 				<Markdown
 					remarkPlugins={[remarkGfm]}

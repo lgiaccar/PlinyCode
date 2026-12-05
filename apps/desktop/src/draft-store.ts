@@ -7,12 +7,7 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
-
-export const savedDraftSchema = z.object({
-	text: z.string().max(200_000),
-	revision: z.number().int().nonnegative(),
-});
-export type SavedDraft = z.infer<typeof savedDraftSchema>;
+import { type SavedDraft, savedDraftSchema } from "./contracts";
 
 /** Separate from transcripts: drafts never enter engine context until submitted. */
 export class DraftStore {
