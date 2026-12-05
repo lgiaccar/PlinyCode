@@ -36,6 +36,14 @@ await mkdir(scratch, { recursive: true });
 const data = await mkdtemp(join(scratch, "desktop-e2e-"));
 const folder = join(data, "project");
 await mkdir(folder);
+const secret = "desktop-fixture-secret";
+const memoryDir = join(data, "memory", "user");
+await mkdir(memoryDir, { recursive: true });
+const userMemoryFile = join(memoryDir, "MEMORY.md");
+await writeFile(
+	userMemoryFile,
+	`## Important\n- DESKTOP_MEMORY_PREFERENCE\n\n## Notes\n- For ORBIT use DESKTOP_MEMORY_NOTE ${secret}.\n`,
+);
 await mkdir(join(folder, ".github", "agents"), { recursive: true });
 await mkdir(join(folder, ".agents", "skills", "desktop-fixture"), {
 	recursive: true,
@@ -56,7 +64,6 @@ await writeFile(
 	join(folder, "AGENTS.md"),
 	"DESKTOP_RULE_MARKER: Verify desktop changes.\n",
 );
-const secret = "desktop-fixture-secret";
 const requests: Array<Record<string, unknown>> = [];
 let reply: string | { name: string; input: unknown } = "Desktop is ready.";
 let hang = false;
@@ -188,6 +195,7 @@ const env: Record<string, string> = {
 		Object.entries(process.env).filter(([, value]) => value !== undefined),
 	),
 	PLINY_DESKTOP_DATA: join(data, "state"),
+	CLINE_MEMORY_DATA_DIR: join(data, "memory"),
 	PLINY_DESKTOP_TEST_PROJECT: folder,
 	PLINY_API_KEY: secret,
 	PLINY_BASE_URL: `http://127.0.0.1:${address.port}/v1`,
@@ -279,6 +287,25 @@ try {
 			{ timeout: 40_000 },
 		);
 		assert.equal(requests[0].model, "snps-provider/kimi-k2.6");
+		const modelMessages = requests[0].messages as Array<{
+			role: string;
+			content: unknown;
+		}>;
+		assert.ok(!JSON.stringify(modelMessages).includes(secret));
+		assert.ok(
+			modelMessages.some(
+				(entry) =>
+					(entry.role === "system" || entry.role === "developer") &&
+					JSON.stringify(entry.content).includes("DESKTOP_MEMORY_PREFERENCE"),
+			),
+			"Global preferences reach the model in its system instructions",
+		);
+		assert.ok(
+			JSON.stringify(
+				modelMessages.find((entry) => entry.role === "user")?.content ?? "",
+			).includes("DESKTOP_MEMORY_NOTE"),
+			"Retrieved notes reach the first user message",
+		);
 		assert.ok(
 			JSON.stringify(requests[0]).includes("DESKTOP_CUSTOM_REVIEWER"),
 			"The selected custom agent reaches the model",
@@ -344,6 +371,10 @@ try {
 			.getByRole("button", { name: "Close", exact: true })
 			.click();
 		// Reopen the app and continue the persisted engine conversation.
+		await writeFile(
+			userMemoryFile,
+			"## Important\n- REPLACED_MEMORY_PREFERENCE\n",
+		);
 		await application.close();
 		application = await launch();
 		page = await application.firstWindow();
@@ -365,6 +396,9 @@ try {
 			"Engine history must survive reopening",
 		);
 		const nextRequest = JSON.stringify(requests.at(-1));
+		assert.ok(nextRequest.includes("DESKTOP_MEMORY_PREFERENCE"));
+		assert.equal(nextRequest.match(/DESKTOP_MEMORY_NOTE/g)?.length, 1);
+		assert.ok(!nextRequest.includes("REPLACED_MEMORY_PREFERENCE"));
 		for (const marker of [
 			"DESKTOP_RULE_MARKER",
 			"DESKTOP_CUSTOM_REVIEWER",
@@ -399,6 +433,7 @@ try {
 		assert.ok(exported.includes("## You\n\nRemember ORBIT and say ready."));
 		assert.ok(exported.includes("## You\n\nWhat marker did I give you?"));
 		assert.ok(!exported.includes("DESKTOP_RULE_MARKER"));
+		assert.ok(!exported.includes("DESKTOP_MEMORY_"));
 		// Copy uses the native clipboard, including original prompt whitespace.
 		await page
 			.locator(".message.user")
@@ -422,6 +457,15 @@ try {
 			"Remember ORBIT and say ready.",
 		);
 		await pasteTarget.fill("DISCARDED_TURN must not survive restart.");
+		const setMemoryEnabled = (enabled: boolean) =>
+			page.evaluate(async (memoryEnabled) => {
+				const { state } = await window.plinycode.invoke({ type: "snapshot" });
+				await window.plinycode.invoke({
+					type: "settings",
+					settings: { ...state.settings, memoryEnabled },
+				});
+			}, enabled);
+		await setMemoryEnabled(false);
 		await sendPrompt(page);
 		await page.waitForFunction(
 			() => document.querySelector(".badge")?.textContent === "completed",
@@ -430,6 +474,8 @@ try {
 			async () =>
 				(await window.plinycode.invoke({ type: "snapshot" })).state.tasks[0],
 		);
+		assert.ok(!JSON.stringify(requests.at(-1)).includes("DESKTOP_MEMORY_"));
+		await setMemoryEnabled(true);
 		const secondPrompt = beforeRestart.messages.filter(
 			(entry) => entry.role === "user",
 		)[1];
@@ -462,6 +508,9 @@ try {
 		);
 		assert.ok(JSON.stringify(requests.at(-1)).includes("Remember ORBIT"));
 		assert.ok(JSON.stringify(requests.at(-1)).includes("REVISED_PROMPT"));
+		assert.ok(
+			JSON.stringify(requests.at(-1)).includes("REPLACED_MEMORY_PREFERENCE"),
+		);
 		assert.ok(!JSON.stringify(requests.at(-1)).includes("DISCARDED_TURN"));
 		assert.ok(
 			!JSON.stringify(requests.at(-1)).includes("What marker did I give you?"),

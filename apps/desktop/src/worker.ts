@@ -15,6 +15,7 @@ import {
 	setSdkLogger,
 	type ToolPolicy,
 } from "@plinycode/core";
+import { renderSubAgentMemoryExcerpt } from "@plinycode/core/memory";
 import { createPlinyRouterModelFactory } from "@plinycode/core/pliny-router";
 import {
 	getModelsForProvider,
@@ -37,9 +38,10 @@ import { loadDesktopContext, selectedAgentPrompt } from "./loaded-context";
 import { connectServers } from "./mcp";
 import { mcpSecretValues } from "./mcp-contracts";
 import { prCreateSchema } from "./pr-contracts";
-import { workspacePrompt } from "./project-folders";
+import { memoryFolder, workspacePrompt } from "./project-folders";
 import { ReplyStream } from "./reply-stream";
 import type { RouterOrders } from "./router-contracts";
+import { prepareDesktopMemory, withRelevantMemory } from "./worker-memory";
 
 export function policies(p: Permissions): Record<string, ToolPolicy> {
 	return {
@@ -406,6 +408,43 @@ async function run(input: RunInput) {
 			task.agent,
 			config.systemPrompt as string,
 		);
+		const memory = await prepareDesktopMemory({
+			root: input.memoryRoot,
+			enabled: input.settings.memoryEnabled,
+			cwd: memoryFolder(task, cwd),
+			directory,
+			sessionId,
+			query:
+				task.messages.find((entry) => entry.role === "user")?.text ??
+				input.prompt,
+			contextWindow: catalog[task.model].contextWindow,
+		}).catch((error: unknown) => {
+			send({
+				type: "activity",
+				text: clean(
+					`Could not load memory for this chat: ${error instanceof Error ? error.message : String(error)}`,
+				),
+			});
+			return undefined;
+		});
+		if (memory?.text) {
+			config.systemPrompt += memory.text;
+			config.subAgentPrompt = {
+				suffix: renderSubAgentMemoryExcerpt(memory.text),
+			};
+		}
+		if (memory?.relevant) {
+			config.hooks = {
+				beforeModel: ({ request, snapshot }) => {
+					if (snapshot.parentAgentId) return;
+					const messages = withRelevantMemory(
+						request.messages,
+						memory.relevant,
+					);
+					if (messages) return { messages };
+				},
+			};
+		}
 		let initialMessages = await core.readMessages(sessionId);
 		if (!initialMessages.length && task.engineSessionId)
 			initialMessages = await restartSeed(directory, sessionId);

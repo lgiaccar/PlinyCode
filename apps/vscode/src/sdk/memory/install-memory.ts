@@ -8,13 +8,11 @@
  */
 
 import { type CoreSessionConfig, isUserRunMessage } from "@plinycode/core"
+import type { ConversationMemorySnapshots, MemorySelection, MemoryStore } from "@plinycode/core/memory"
+import { createRecallMemoryTool, createSaveMemoryTool } from "@plinycode/core/memory"
 import { Logger } from "@/shared/services/Logger"
-import type { ConversationMemorySnapshots } from "./conversation-memory-snapshots"
 import type { ConversationSearch } from "./conversation-search"
 import { createConversationSearchTools } from "./conversation-search-tools"
-import type { MemorySelection } from "./memory-retrieval"
-import type { MemoryStore } from "./memory-store"
-import { createRecallMemoryTool, createSaveMemoryTool } from "./memory-tools"
 
 export interface MemoryInstallDeps {
 	selection?: Pick<ConversationMemorySnapshots, "get" | "retrieve">

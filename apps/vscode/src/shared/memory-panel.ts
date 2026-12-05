@@ -1,4 +1,4 @@
-import type { MemoryEntry, MemoryTuning } from "./memory"
+import type { MemoryEntry, MemoryTuning } from "@plinycode/shared"
 import type { MemoryProposal } from "./memory-proposal"
 
 export interface MemoryPanelState {

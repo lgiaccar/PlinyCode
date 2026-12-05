@@ -33,6 +33,11 @@ const buildConfig = {
 
 const builds: Parameters<typeof Bun.build>[0][] = [
 	{
+		entrypoints: ["./src/memory/index.ts"],
+		outdir: "./dist/memory",
+		...buildConfig,
+	},
+	{
 		entrypoints: ["./src/pliny-router/index.ts"],
 		outdir: "./dist/pliny-router",
 		...buildConfig,

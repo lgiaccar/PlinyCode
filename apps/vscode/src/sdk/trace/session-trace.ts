@@ -12,6 +12,7 @@
  */
 
 import type { CoreSessionConfig } from "@plinycode/core"
+import type { MemorySelection } from "@plinycode/core/memory"
 import type { AgentMessage, AgentModelEvent, AgentModelRequest, AgentRuntimeEvent, AgentUsage } from "@plinycode/shared"
 import { estimateRequestInputTokens } from "@plinycode/shared"
 import { createHash } from "crypto"
@@ -19,7 +20,6 @@ import fs from "fs/promises"
 import path from "path"
 import { Logger } from "@/shared/services/Logger"
 import { resolveDataDir } from "../legacy-state-reader"
-import type { MemorySelection } from "../memory/memory-retrieval"
 import type { RouterCallEvent } from "../router/router-integration"
 
 const TRACES_DIRNAME = "traces"

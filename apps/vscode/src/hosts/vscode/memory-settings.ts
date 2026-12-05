@@ -1,5 +1,5 @@
-import { DEFAULT_MEMORY_TUNING, type MemoryTuning } from "@shared/memory"
-import { memoryBudgetTokens, parseMemoryBudget } from "@shared/memory-budget"
+import { memoryBudgetTokens, parseMemoryBudget } from "@plinycode/core/memory"
+import { DEFAULT_MEMORY_TUNING, type MemoryTuning } from "@plinycode/shared"
 import * as vscode from "vscode"
 
 /** VS Code settings section that holds every `plinycode.memory.*` setting. */

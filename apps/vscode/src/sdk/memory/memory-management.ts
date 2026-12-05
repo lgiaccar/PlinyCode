@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs"
 import * as path from "node:path"
-import { MEMORY_TYPES, type MemoryScope, type MemoryTuning } from "@shared/memory"
+import type { ConversationMemorySnapshots, MemoryStore } from "@plinycode/core/memory"
+import { MEMORY_TYPES, type MemoryScope, type MemoryTuning } from "@plinycode/shared"
 import type { MemoryPanelState } from "@shared/memory-panel"
 import { openMemoryPromotionDraft } from "@/hosts/vscode/memory-promotion"
 import {
@@ -11,9 +12,7 @@ import {
 	setMemoryDistillMode,
 	setMemoryTuning,
 } from "@/hosts/vscode/memory-settings"
-import type { ConversationMemorySnapshots } from "./conversation-memory-snapshots"
 import type { MemoryCoordinator } from "./memory-coordinator"
-import type { MemoryStore } from "./memory-store"
 
 function scope(value: unknown): MemoryScope {
 	if (value !== "repo" && value !== "group" && value !== "user") throw new Error("Invalid memory scope")

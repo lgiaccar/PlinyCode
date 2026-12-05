@@ -10,9 +10,9 @@
 // view's search uses the same index to match message text (searchContent).
 
 import { offTheRecordMessageIndices } from "@plinycode/core"
+import { normalizeFolderPath } from "@plinycode/core/memory"
 import { stripModeNotices } from "@plinycode/shared"
 import { Logger } from "@/shared/services/Logger"
-import { normalizeFolderPath } from "./repo-key"
 
 /** The part of a session record the index and the tools read. */
 export interface SearchableSession {

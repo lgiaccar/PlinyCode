@@ -17,6 +17,11 @@ export function supportsWorktree(project: Project) {
 	return project.git && projectFolders(project).length === 1;
 }
 
+/** Keep the same memory scope before and after a chat prepares its worktree. */
+export function memoryFolder(task: Task, fallback: string): string {
+	return task.folders?.[0] ?? task.sourceProject?.path ?? task.cwd ?? fallback;
+}
+
 export function canChooseWorktree(task: Task, project: Project) {
 	return (
 		!task.cwd &&

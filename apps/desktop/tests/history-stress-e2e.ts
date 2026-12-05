@@ -34,6 +34,7 @@ const state: State = {
 		permissions,
 		autoCheckUpdates: false,
 		alwaysHideThinking: false,
+		memoryEnabled: true,
 		subagents: { maxConcurrent: 3, maxDepth: 1 },
 	},
 	projects: [
@@ -75,6 +76,7 @@ const env: Record<string, string> = {
 		),
 	),
 	PLINY_DESKTOP_DATA: statePath,
+	CLINE_MEMORY_DATA_DIR: join(data, "memory"),
 	PLINY_DESKTOP_TEST_PROJECT: addedPath,
 	PLINY_API_KEY: "history-stress-fixture",
 	GIT_CEILING_DIRECTORIES: data,

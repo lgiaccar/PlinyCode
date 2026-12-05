@@ -19,6 +19,7 @@ import {
 	resolveProviderApiKeyFromSettings,
 	type StartSessionResult,
 } from "@plinycode/core"
+import { renderSubAgentMemoryExcerpt } from "@plinycode/core/memory"
 import type { ModelInfo as SdkModelInfo } from "@plinycode/llms"
 import { getGeneratedModelsForProvider, getModelsForProvider, MODEL_COLLECTIONS_BY_PROVIDER_ID } from "@plinycode/llms"
 import { buildClineSystemPrompt, type GitSnapshot } from "@plinycode/shared"
@@ -42,7 +43,6 @@ import { fetch } from "@/shared/net"
 import { canonicalPlinyModelId, coerceToPlinyProvider, PLINY_PROVIDER_ID } from "@/shared/pliny"
 import { getHostIdeName } from "./instruction-sources"
 import { resolveDataDir } from "./legacy-state-reader"
-import { renderSubAgentMemoryExcerpt } from "./memory/memory-section"
 import type { ResolvedModelSelection } from "./model-catalog/contracts"
 import { nonNegativeFiniteNumber, positiveFiniteNumber, toSdkApiFormat } from "./model-catalog/model-values"
 import { parseProviderId } from "./model-catalog/provider-id"

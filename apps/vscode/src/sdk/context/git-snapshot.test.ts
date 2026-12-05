@@ -1,5 +1,6 @@
+import type { GitRunner, GitRunResult } from "@plinycode/shared/node"
 import { describe, expect, it, vi } from "vitest"
-import { type GitRunner, type GitRunResult, gatherGitSnapshot } from "./git-snapshot"
+import { gatherGitSnapshot } from "./git-snapshot"
 
 type FakeCommand = GitRunResult | "hang"
 

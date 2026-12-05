@@ -24,6 +24,8 @@
 import { promises as fs } from "node:fs"
 import * as path from "node:path"
 import { isOffTheRecordTurnActive, isUserRunMessage } from "@plinycode/core"
+import type { MemoryStore, PruneCandidate } from "@plinycode/core/memory"
+import { memoryEntryKey } from "@plinycode/core/memory"
 import type { ClineMessage } from "@shared/ExtensionMessage"
 import { type MemoryProposal, type MemoryProposalItem, parseMemoryProposal } from "@shared/memory-proposal"
 import { Logger } from "@/shared/services/Logger"
@@ -34,8 +36,6 @@ import {
 	hasSuccessfulEdit,
 	parseDistillReply,
 } from "./memory-distiller"
-import { memoryEntryKey } from "./memory-file"
-import type { MemoryStore, PruneCandidate } from "./memory-store"
 
 /** What is kept per conversation between windows: see the header. */
 interface DistillState {

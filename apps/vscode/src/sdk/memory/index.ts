@@ -1,16 +1,9 @@
-// Repo memory and past-conversation search (docs/memory.md):
-//
-// - memory-store.ts, memory-file.ts, repo-key.ts: the memory files, keyed by repository;
-// - memory-section.ts, conversation-memory-snapshots.ts: the `# Memory` system prompt section;
-// - memory-tools.ts, conversation-search-tools.ts, install-memory.ts: the tools;
-// - memory-distiller.ts, memory-coordinator.ts, memory-model.ts: proposing memories after a run.
-
 import { SessionHistorySearchService } from "@plinycode/core"
+import { ConversationMemorySnapshots, MemoryStore } from "@plinycode/core/memory"
 import { getMemoryMaxTokens, getMemoryTuning, isConversationSearchEnabled } from "@/hosts/vscode/memory-settings"
-import { ConversationMemorySnapshots } from "./conversation-memory-snapshots"
+import { Logger } from "@/shared/services/Logger"
 import { ConversationSearch, type ConversationSource, MAX_INDEX_BYTES, MAX_INDEXED_SESSIONS } from "./conversation-search"
 import type { MemoryInstallDeps } from "./install-memory"
-import { MemoryStore } from "./memory-store"
 
 export interface MemoryServices extends MemoryInstallDeps {
 	store: MemoryStore
@@ -25,6 +18,7 @@ export function createMemoryServices(source: ConversationSource): MemoryServices
 		getMaxTokens: getMemoryMaxTokens,
 		getUserShare: () => getMemoryTuning().userShare,
 		read: (cwd) => store.read(cwd),
+		onReadError: (error) => Logger.debug("[Memory] Failed to read the memory files:", error),
 	})
 	return {
 		store,
