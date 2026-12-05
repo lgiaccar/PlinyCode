@@ -183,8 +183,10 @@ try {
 	const enabled = page.getByRole("checkbox", {
 		name: "Use memory in Desktop chats",
 	});
+	const saveDefaults = page.getByRole("button", { name: "Save defaults" });
 	await enabled.uncheck();
-	await page.getByRole("button", { name: "Save defaults" }).click();
+	await saveDefaults.click();
+	await saveDefaults.waitFor({ state: "hidden" });
 	await composer.fill("/forget build summary");
 	await composer.press("Enter");
 	await page.getByRole("alert").filter({ hasText: "Memory is off." }).waitFor();
@@ -192,7 +194,8 @@ try {
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	assert.equal(await enabled.isChecked(), false);
 	await enabled.check();
-	await page.getByRole("button", { name: "Save defaults" }).click();
+	await saveDefaults.click();
+	await saveDefaults.waitFor({ state: "hidden" });
 	await composer.fill("/forget build summary");
 	await composer.press("Enter");
 	const forget = page.getByRole("dialog", { name: "Forget a memory" });
