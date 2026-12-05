@@ -644,7 +644,7 @@ pre {
 	font-size: 12px;
 	color: #b6c5bb;
 }
-.modal > label input,
+.modal > label input:not([type="checkbox"]),
 .modal > label select,
 .project-form > label input:not([type="checkbox"]),
 .project-form > label select {
