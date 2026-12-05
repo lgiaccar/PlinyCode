@@ -31,6 +31,9 @@ import {
 	routerOrdersSchema,
 } from "./router-contracts";
 
+/** Longest draft or prompt the renderer may send; long pastes still count in full. */
+export const maxPromptLength = 200_000;
+
 export const permissionsSchema = z.object({
 	read: z.boolean(),
 	edit: z.boolean(),
@@ -198,7 +201,7 @@ export const actionSchema = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("saveDraft"),
 		id: z.string().uuid(),
-		text: z.string().max(200_000),
+		text: z.string().max(maxPromptLength),
 		revision: z.number().int().nonnegative(),
 	}),
 	z.object({
@@ -225,7 +228,7 @@ export const actionSchema = z.discriminatedUnion("type", [
 		type: z.literal("restartFrom"),
 		id: z.string().uuid(),
 		messageId: z.string().uuid(),
-		prompt: z.string().trim().min(1).max(200_000),
+		prompt: z.string().trim().min(1).max(maxPromptLength),
 	}),
 	z.object({ type: z.literal("updateStatus") }),
 	z.object({ type: z.literal("updateCheck") }),
@@ -319,13 +322,13 @@ export const actionSchema = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("send"),
 		id: z.string().uuid(),
-		prompt: z.string().trim().min(1).max(200_000),
+		prompt: z.string().trim().min(1).max(maxPromptLength),
 		cached: z.boolean().optional(),
 		delivery: z.enum(["queue", "steer"]).optional(),
 	}),
 	z.object({
 		type: z.literal("improvePrompt"),
-		prompt: z.string().max(200_000),
+		prompt: z.string().max(maxPromptLength),
 	}),
 	z.object({ type: z.literal("cancel"), id: z.string().uuid() }),
 	z.object({

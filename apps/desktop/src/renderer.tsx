@@ -9,6 +9,7 @@ import {
 	active,
 	completedAnswerId,
 	freshState,
+	maxPromptLength,
 	type Permissions,
 	type Project,
 	type Settings,
@@ -29,6 +30,7 @@ import type { DesktopModelCatalog } from "./router-contracts";
 import { ModelPicker, RouterSettings } from "./router-settings";
 import { UpdateControls } from "./update-controls";
 import { useChatScroll } from "./use-chat-scroll";
+import { useCompactPaste } from "./use-compact-paste";
 import { useNextPrompt } from "./use-next-prompt";
 import { usePromptDraft } from "./use-prompt-draft";
 
@@ -110,6 +112,14 @@ function App() {
 		[cached, setCached] = useState(false);
 	const draft = usePromptDraft(selected);
 	const { prompt, setPrompt } = draft;
+	const composer = useRef<HTMLTextAreaElement>(null);
+	const compactPaste = useCompactPaste(
+		prompt,
+		setPrompt,
+		selected,
+		composer,
+		maxPromptLength,
+	);
 	const scroll = useChatScroll(selected);
 	const submitting = useRef(false);
 	const [sending, setSending] = useState(false);
@@ -664,19 +674,42 @@ function App() {
 									invoke={invoke}
 									onSelecting={onSelectingAgent}
 								/>
+								{compactPaste.blocks.length > 0 && (
+									<div className="pasted-blocks">
+										{compactPaste.blocks.map((block) => (
+											<button
+												key={block.label}
+												type="button"
+												onClick={compactPaste.expand}
+												title="Show and edit the complete pasted text. The full text is sent to the model."
+											>
+												{block.label} · Expand
+											</button>
+										))}
+									</div>
+								)}
 								<textarea
+									ref={composer}
 									aria-label="Message PlinyCode"
-									maxLength={200_000}
+									maxLength={maxPromptLength}
 									placeholder={
 										busy
 											? "Correct this task or queue a follow-up…"
 											: suggestion.text || "Message PlinyCode…"
 									}
-									value={prompt}
+									value={compactPaste.value}
 									disabled={!draft.ready}
 									onChange={(e) => {
 										suggestion.dismiss();
-										setPrompt(e.target.value);
+										compactPaste.onChange(e.target.value);
+									}}
+									onPaste={(e) => {
+										if (compactPaste.onPaste(e)) suggestion.dismiss();
+									}}
+									onCopy={compactPaste.onCopy}
+									onCut={(e) => {
+										suggestion.dismiss();
+										compactPaste.onCut(e);
 									}}
 									onKeyDown={(e) => {
 										if (

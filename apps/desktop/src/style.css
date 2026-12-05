@@ -433,6 +433,16 @@ pre {
 	padding: 15px;
 	outline: 0;
 }
+.pasted-blocks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 10px 12px 0;
+}
+.pasted-blocks button {
+	font-size: 12px;
+	padding: 3px 8px;
+}
 .composer-controls {
 	display: flex;
 	flex-wrap: wrap;
