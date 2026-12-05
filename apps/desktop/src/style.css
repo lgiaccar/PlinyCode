@@ -360,6 +360,37 @@ h1 {
 .message p {
 	margin: 6px 0;
 }
+.message table {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+	border-collapse: collapse;
+	margin: 10px 0;
+	overflow-wrap: normal;
+}
+.message th,
+.message td {
+	border: 1px solid #3a443e;
+	padding: 5px 10px;
+	text-align: left;
+	vertical-align: top;
+}
+.message th {
+	background: #252b29;
+	font-weight: 600;
+}
+.message tr:nth-child(even) td {
+	background: #1a201e;
+}
+.message li.task-list-item {
+	list-style: none;
+}
+.message li.task-list-item input {
+	margin: 0 6px 0 -20px;
+}
+.message del {
+	color: #8b9c90;
+}
 pre {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;

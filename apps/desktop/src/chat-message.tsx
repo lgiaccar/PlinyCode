@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { Action, Message } from "./contracts";
 import { webLink } from "./links";
 
@@ -100,6 +101,7 @@ export function ChatMessage({
 				<div className="prompt-text">{entry.text}</div>
 			) : (
 				<Markdown
+					remarkPlugins={[remarkGfm]}
 					components={{
 						a: ({ href, children }) =>
 							webLink(href ?? "") ? (

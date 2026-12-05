@@ -32,7 +32,7 @@
     },
     "apps/desktop": {
       "name": "@plinycode/desktop",
-      "version": "0.1.18",
+      "version": "0.1.19",
       "dependencies": {
         "@plinycode/core": "workspace:*",
         "@plinycode/llms": "workspace:*",
@@ -41,6 +41,7 @@
         "react": "18.3.1",
         "react-dom": "18.3.1",
         "react-markdown": "10.1.0",
+        "remark-gfm": "4.0.1",
         "ws": "8.21.3",
         "zod": "4.3.6",
       },
