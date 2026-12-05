@@ -26,6 +26,7 @@ const env = Object.fromEntries(
 );
 Object.assign(env, {
 	PLINY_DESKTOP_DATA: join(data, "state"),
+	CLINE_MEMORY_DATA_DIR: join(data, "memory"),
 	PLINY_API_KEY: "fixture-project-key",
 	GIT_CEILING_DIRECTORIES: data,
 });
@@ -56,6 +57,20 @@ try {
 				filePaths: paths,
 			});
 		}, paths);
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("button", { name: "Manage memories" }).click();
+	const personalPanel = page.getByRole("dialog", {
+		name: "Memory",
+		exact: true,
+	});
+	await personalPanel.getByRole("button", { name: "Add memory" }).click();
+	assert.deepEqual(
+		await personalPanel.locator("select option").allTextContents(),
+		["Personal · all projects"],
+	);
+	await personalPanel.getByRole("button", { name: "Cancel" }).click();
+	await personalPanel.getByRole("button", { name: "Close" }).click();
+	await page.getByRole("button", { name: "Cancel", exact: true }).click();
 	await page.getByRole("button", { name: /Add project/ }).click();
 	assert.equal(
 		await page
@@ -86,6 +101,23 @@ try {
 		chatId = state.tasks[0].id;
 	assert.equal(state.projects[0].name, "My workspace");
 	assert.deepEqual(state.projects[0].folders, folders.slice(0, 2));
+	const composer = page.getByRole("textbox", { name: "Message PlinyCode" });
+	const personal = "I prefer a concise summary after builds.";
+	const repoRule = "Use the checked-in assembly configuration.";
+	const remember = page.getByRole("dialog", { name: "Remember", exact: true });
+	for (const [command, scope] of [
+		[`/remember ${personal}`, "user"],
+		[`/remember --repo ${repoRule}`, "repo"],
+	]) {
+		await composer.fill(command);
+		await composer.press("Enter");
+		await remember.waitFor();
+		assert.equal(await remember.getByLabel("Scope").inputValue(), scope);
+		await remember.getByRole("button", { name: "Save memory" }).click();
+		await remember.waitFor({ state: "hidden" });
+		assert.equal(await composer.inputValue(), "");
+	}
+	assert.equal((await snapshot()).tasks[0].messages.length, 0);
 	await page
 		.getByRole("textbox", { name: "Message PlinyCode" })
 		.fill("Preserve my unsent draft");
@@ -134,6 +166,53 @@ try {
 		() => document.querySelectorAll(".chat-link").length === 2,
 	);
 	assert.deepEqual((await snapshot()).tasks[0].folders, folders.slice(1));
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("button", { name: "Manage memories" }).click();
+	const memoryPanel = page.getByRole("dialog", { name: "Memory", exact: true });
+	await memoryPanel.getByText(personal, { exact: true }).waitFor();
+	assert.equal(
+		await memoryPanel.getByText(repoRule, { exact: true }).count(),
+		0,
+	);
+	const updated = "I prefer a short build summary.";
+	await memoryPanel.getByRole("button", { name: "Edit", exact: true }).click();
+	await memoryPanel.getByLabel("Memory text").fill(updated);
+	await memoryPanel.getByRole("button", { name: "Save memory" }).click();
+	await memoryPanel.getByText(updated, { exact: true }).waitFor();
+	await memoryPanel.getByRole("button", { name: "Close", exact: true }).click();
+	const enabled = page.getByRole("checkbox", {
+		name: "Use memory in Desktop chats",
+	});
+	await enabled.uncheck();
+	await page.getByRole("button", { name: "Save defaults" }).click();
+	await composer.fill("/forget build summary");
+	await composer.press("Enter");
+	await page.getByRole("alert").filter({ hasText: "Memory is off." }).waitFor();
+	assert.equal(await composer.inputValue(), "/forget build summary");
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	assert.equal(await enabled.isChecked(), false);
+	await enabled.check();
+	await page.getByRole("button", { name: "Save defaults" }).click();
+	await composer.fill("/forget build summary");
+	await composer.press("Enter");
+	const forget = page.getByRole("dialog", { name: "Forget a memory" });
+	await forget.getByRole("button", { name: "Remove…" }).click();
+	await forget.getByText(updated, { exact: true }).waitFor();
+	await forget.getByRole("button", { name: "Back" }).click();
+	await forget.getByText(updated, { exact: true }).waitFor();
+	await forget.getByRole("button", { name: "Remove…" }).click();
+	await forget.getByRole("button", { name: "Confirm removal" }).click();
+	await forget.waitFor({ state: "hidden" });
+	assert.equal(await composer.inputValue(), "");
+	await composer.fill("/forget build summary");
+	await composer.press("Enter");
+	await forget.getByText("No matching memories.").waitFor();
+	await forget.getByRole("button", { name: "Close", exact: true }).click();
+	assert.equal(await composer.inputValue(), "/forget build summary");
+	await composer.fill("");
+	console.log(
+		"PASS: personal and repository memory, Desktop commands, settings edits, and confirmed removal",
+	);
 	const originalChat = page.locator(".chat-row").nth(1);
 	const rename = originalChat.getByRole("button", { name: "Rename chat" });
 	await rename.click();

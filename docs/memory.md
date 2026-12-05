@@ -1,8 +1,10 @@
-# Repo memory
+# PlinyCode memory
 
 PlinyCode keeps conventions, gotchas, decisions and preferences across conversations. Important entries form a stable system-prompt section. Relevant notes are retrieved into the first user message; `recall_memory` can find more during a task. Current user instructions take precedence over remembered notes.
 
-The implementation is in [apps/vscode/src/sdk/memory/](../apps/vscode/src/sdk/memory/index.ts).
+PlinyCode Desktop and the VS Code extension share the same Markdown files on this computer. Personal preferences apply across projects. Repository entries apply to the matching repository, and group entries apply to repositories in the same organization or Azure DevOps project. Each app has its own setting for using memory in chats.
+
+The [shared memory engine](../sdk/packages/core/src/memory/index.ts) owns the store, repository identities and prompt selection. The [VS Code integration](../apps/vscode/src/sdk/memory/index.ts) also provides the tools, distillation and conversation search described below.
 
 ## Where memory lives
 
@@ -26,6 +28,14 @@ Groups are derived automatically from the remote prefix: `github.com/org/repo` u
 When the host of an origin remote changes, the Memory panel offers **Adopt memory from …** for a saved remote with the same path. Adoption requires the new repository memory to be empty, preserves the old files, and adds the new remote identity to `repo.json`'s `aliases` array. Future clones on either host use that memory.
 
 **PlinyCode: Open Memory** opens repository, group or personal memory. The files are plain Markdown and can be edited by hand.
+
+## Using memory in Desktop
+
+Type `/remember Prefer metric units in summaries` in the composer, review the wording and select **Save memory**. The default scope is **Personal · all projects**. To save a rule for the current repository, use `/remember --repo Target the staging branch for reviews` or change the scope in the dialog. `--group` selects the repository's group when one is available. These commands work offline.
+
+Type `/forget metric units` to find an entry. Desktop shows its wording and scope before you confirm removal. In **Settings → Memory → Manage memories**, you can search, add, edit and remove entries. Opening settings without a selected chat shows personal memory. With a chat selected, the first project folder supplies the repository and group.
+
+New chats in either app see saved changes. Desktop captures the selected notes when the chat first uses memory and reuses them when it resumes. Expand **Memory captured for this chat** in **Manage memories** to inspect the system and first-message selections. To turn off their use in Desktop, clear **Use memory in Desktop chats** and select **Save defaults**. You can still manage the saved entries in Settings.
 
 ## Entry format and types
 
@@ -56,7 +66,7 @@ Near duplicates use Jaccard similarity of significant words at 0.7 or the same f
 
 `plinycode.memory.maxTokens` accepts a token count, a percentage such as `4%`, or `auto`. The default is `auto`: the smaller of 4000 tokens and 4% of the selected model's context window (1280 tokens for a 32k window). Explicit numeric settings remain supported. `0` also disables automatic loading and memory tools when memory is enabled. Text estimates use characters / 3.
 
-[selectMemories](../apps/vscode/src/sdk/memory/memory-retrieval.ts) keeps whole entries within one budget, including instructions and wrapper text:
+[selectMemories](../sdk/packages/core/src/memory/memory-retrieval.ts) keeps whole entries within one budget, including instructions and wrapper text:
 
 1. The stable tier holds repository and group Important entries, pinned entries, and user preferences. It is captured once per conversation to preserve the cached system prefix.
 2. The remaining budget holds notes selected with BM25 over the small local entry set. The query uses the first user message, editor state included in the request, and paths in the git snapshot. Relevance ranks first, then pin/importance, retrieval count and recency. If nothing matches, file order is the fallback.

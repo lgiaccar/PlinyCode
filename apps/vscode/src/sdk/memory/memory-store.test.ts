@@ -1,13 +1,19 @@
 import { promises as fs } from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
+import {
+	ConversationMemorySnapshots,
+	createSaveMemoryTool,
+	MemoryStore,
+	parseSaveMemoryInput,
+	repoKeyFromIdentity,
+	selectMemories,
+	topicFileName,
+	withFileLock,
+} from "@plinycode/core/memory"
 import { CHARS_PER_TOKEN } from "@plinycode/shared"
+import type { GitRunner } from "@plinycode/shared/node"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import type { GitRunner } from "../context/git-snapshot"
-import { ConversationMemorySnapshots } from "./conversation-memory-snapshots"
-import { selectMemories } from "./memory-retrieval"
-import { MemoryStore, topicFileName, withFileLock } from "./memory-store"
-import { createSaveMemoryTool, parseSaveMemoryInput } from "./memory-tools"
 
 const REMOTE: GitRunner = async (args) =>
 	args.join(" ") === "remote get-url origin"
@@ -35,7 +41,57 @@ describe("MemoryStore", () => {
 		expect(await fs.readFile(repo.file, "utf8")).toContain("- Use bun")
 		expect(await fs.readFile(user.file, "utf8")).toContain("## Important\n\n- Always answer briefly")
 		const note = JSON.parse(await fs.readFile(path.join(path.dirname(repo.file), "repo.json"), "utf8"))
-		expect(note).toEqual({ identity: "github.com/org/repo", kind: "remote", remote: "git@github.com:org/repo.git" })
+		expect(note).toEqual({ identity: "github.com/org/repo", kind: "remote" })
+	})
+
+	it("manages only personal entries when no project is selected", async () => {
+		let gitCalls = 0
+		const personal = new MemoryStore({
+			rootDir: root,
+			runGit: async (...args) => {
+				gitCalls++
+				return REMOTE(...args)
+			},
+		})
+		const project = new MemoryStore({ rootDir: root, runGit: REMOTE })
+		const text = "Always show pull request titles in full"
+		const repo = await project.save("/project", { text, scope: "repo", importance: "normal" })
+		const before = await fs.readFile(repo.file, "utf8")
+		const [repoEntry] = await project.entries("/project")
+		expect(await personal.entries()).toEqual([])
+		await personal.save(undefined, { text, scope: "user", importance: "normal" })
+		const [userEntry] = await personal.entries()
+		expect(userEntry).toMatchObject({ scope: "user", text })
+		await personal.edit(undefined, userEntry.id, { pinned: true }, text)
+		expect(await personal.entries()).toEqual([{ ...userEntry, pinned: true }])
+		await expect(personal.edit(undefined, repoEntry.id, { pinned: true })).rejects.toThrow()
+		await expect(personal.save(undefined, { text, scope: "group", importance: "normal" })).rejects.toThrow()
+		await expect(personal.remove(undefined, "repo", { texts: [text], topicFiles: [] })).rejects.toThrow()
+		expect(await personal.remove(undefined, "user", { texts: [text], topicFiles: [], exactText: text })).toBe(1)
+		expect(await personal.entries()).toEqual([])
+		expect(await fs.readFile(repo.file, "utf8")).toBe(before)
+		expect(await fs.readdir(path.join(root, "repos"))).toEqual([path.basename(path.dirname(repo.file))])
+		expect(gitCalls).toBe(0)
+	})
+
+	it("opens a legacy origin key and writes credential-free repository metadata", async () => {
+		const remote = "https://alice:fixture-password@example.org/team/repo.git?token=fixture-query#fixture-fragment"
+		const legacyIdentity = "example.org/team/repo.git?token=fixture-query#fixture-fragment"
+		const legacyKey = repoKeyFromIdentity(legacyIdentity)
+		const legacyDir = path.join(root, "repos", legacyKey)
+		await fs.mkdir(legacyDir, { recursive: true })
+		await fs.writeFile(path.join(legacyDir, "MEMORY.md"), "## Notes\n\n- A convention saved by the previous host\n")
+		await fs.writeFile(path.join(legacyDir, "repo.json"), JSON.stringify({ identity: legacyIdentity, remote, group: false }))
+		const store = new MemoryStore({ rootDir: root, runGit: async () => ({ stdout: remote, exitCode: 0 }) })
+		expect((await store.read("/project")).repoText).toContain("A convention saved by the previous host")
+		const result = await store.save("/project", { text: "Always review the manifest", scope: "repo", importance: "normal" })
+		expect(path.dirname(result.file)).toBe(legacyDir)
+		expect(await fs.readdir(path.join(root, "repos"))).toEqual([legacyKey])
+		expect(JSON.parse(await fs.readFile(path.join(legacyDir, "repo.json"), "utf8"))).toEqual({
+			identity: "example.org/team/repo",
+			kind: "remote",
+			group: false,
+		})
 	})
 
 	it("serializes concurrent saves to one file", async () => {
@@ -72,15 +128,36 @@ describe("MemoryStore", () => {
 		expect(files.some((name) => name.endsWith(".lock"))).toBe(false)
 	})
 
-	it("breaks a lock left by a window that died mid-write", async () => {
+	it("keeps concurrent writers serialized when recovering a lock left by a window that died", async () => {
 		const file = path.join(root, "stale", "MEMORY.md")
 		await fs.mkdir(path.dirname(file), { recursive: true })
 		await fs.writeFile(`${file}.lock`, "")
 		const old = new Date(Date.now() - 60_000)
 		await fs.utimes(`${file}.lock`, old, old)
-		const started = Date.now()
-		expect(await withFileLock(file, async () => "ran")).toBe("ran")
-		expect(Date.now() - started).toBeLessThan(1_500)
+		let total = 0
+		await Promise.all(
+			Array.from({ length: 4 }, () =>
+				withFileLock(file, async () => {
+					const previous = total
+					await new Promise((resolve) => setTimeout(resolve, 10))
+					total = previous + 1
+				}),
+			),
+		)
+		expect(total).toBe(4)
+		expect(await fs.readdir(path.dirname(file))).toEqual([])
+	})
+
+	it("rejects a contending write while an old lock still has a live owner", async () => {
+		const file = path.join(root, "MEMORY.md")
+		await fs.writeFile(file, "original")
+		const lock = `${file}.lock`
+		await fs.writeFile(lock, String(process.pid))
+		const old = new Date(Date.now() - 60_000)
+		await fs.utimes(lock, old, old)
+		await expect(withFileLock(file, () => fs.writeFile(file, "overwritten"))).rejects.toThrow(/updating memory/)
+		expect(await fs.readFile(file, "utf8")).toBe("original")
+		expect(await fs.readFile(lock, "utf8")).toBe(String(process.pid))
 	})
 
 	it("writes details to a topic file and lists it", async () => {

@@ -1,7 +1,6 @@
+import type { MemoryContents } from "@plinycode/core/memory"
+import { renderSubAgentMemoryExcerpt, selectMemories } from "@plinycode/core/memory"
 import { describe, expect, it } from "vitest"
-import { selectMemories } from "./memory-retrieval"
-import { renderSubAgentMemoryExcerpt } from "./memory-section"
-import type { MemoryContents } from "./memory-store"
 
 /** The excerpt budget in memory-section.ts. */
 const SUB_AGENT_MEMORY_EXCERPT_CHARS = 2000

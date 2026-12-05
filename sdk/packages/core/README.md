@@ -24,6 +24,7 @@ npm install @plinycode/core
 ## Entry Points
 
 - `@plinycode/core`: core contracts, shared utilities, and Node/server helpers for building hosts and runtimes
+- `@plinycode/core/memory` provides the Markdown memory store, scoped entry selection, budgets and memory tools used by the hosts. See [memory](../../../docs/memory.md).
 - `@plinycode/core/pliny-router` provides Pliny routing policy, built-in profiles and stream guards. The [CLI](../../../docs/cli.md) uses `createFreeAutoModelFactory` for default FreeAuto. [Desktop](../../../docs/desktop.md) uses `createPlinyRouterModelFactory` with a profile and a getter for its current model order.
 
 ## Typical Usage

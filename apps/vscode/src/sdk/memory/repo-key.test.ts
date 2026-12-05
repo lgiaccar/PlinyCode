@@ -1,6 +1,6 @@
+import { normalizeFolderPath, normalizeRemoteUrl, repoKeyFromIdentity, resolveRepoIdentity } from "@plinycode/core/memory"
+import type { GitRunner } from "@plinycode/shared/node"
 import { describe, expect, it } from "vitest"
-import type { GitRunner } from "../context/git-snapshot"
-import { normalizeFolderPath, normalizeRemoteUrl, repoKeyFromIdentity, resolveRepoIdentity } from "./repo-key"
 
 describe("normalizeRemoteUrl", () => {
 	it("gives every spelling of one remote the same identity", () => {
@@ -9,6 +9,7 @@ describe("normalizeRemoteUrl", () => {
 			"git@github.com:Synopsys/PlinyCode.git",
 			"https://github.com/synopsys/plinycode",
 			"https://user:token@github.com/Synopsys/PlinyCode.git/",
+			"https://user:token@github.com/Synopsys/PlinyCode.git?access_token=secret#session",
 			"ssh://git@github.com:22/synopsys/plinycode.git",
 		]) {
 			expect(normalizeRemoteUrl(url)).toBe(expected)
@@ -54,7 +55,7 @@ describe("resolveRepoIdentity", () => {
 		)
 		expect(a.kind).toBe("remote")
 		expect(a.key).toBe(b.key)
-		expect(a.remoteUrl).toBe("git@github.com:org/repo.git")
+		expect(a.identity).toBe("github.com/org/repo")
 	})
 
 	it("falls back to the top-level folder, then to the folder itself", async () => {

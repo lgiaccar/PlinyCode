@@ -16,6 +16,10 @@ export default function MemorySettings() {
 	}
 	return (
 		<div className="flex flex-col gap-3">
+			<p className="text-xs text-description">
+				Personal preferences apply across projects in VS Code and PlinyCode Desktop on this computer. Both apps use the
+				same repository and group entries when their scopes match.
+			</p>
 			<div className="flex gap-2 flex-wrap">
 				<Button onClick={() => open(PLINY_REPO_MEMORY_URI)} variant="secondary">
 					Open repository memory

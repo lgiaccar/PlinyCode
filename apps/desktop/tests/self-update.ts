@@ -49,6 +49,7 @@ const env: Record<string, string> = {
 	),
 	PLINY_DESKTOP_UPDATE_FIXTURE: `http://127.0.0.1:${address.port}/feed/`,
 	PLINY_DESKTOP_DATA: join(data, "state"),
+	CLINE_MEMORY_DATA_DIR: join(data, "memory"),
 	PLINY_DESKTOP_TEST_PROJECT: join(data, "project"),
 	PLINY_API_KEY: "update-fixture-key",
 	GIT_CEILING_DIRECTORIES: data,

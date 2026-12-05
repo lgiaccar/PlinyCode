@@ -47,6 +47,9 @@
 			"@plinycode/shared/*": [
 				"./node_modules/@plinycode/shared/dist/*"
 			],
+			"@plinycode/core/memory": [
+				"./node_modules/@plinycode/core/dist/memory/index.d.ts"
+			],
 			"@plinycode/core/pliny-router": [
 				"./node_modules/@plinycode/core/dist/pliny-router/index.d.ts"
 			]

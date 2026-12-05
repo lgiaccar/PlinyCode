@@ -1,13 +1,13 @@
 import { promises as fs } from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
+import { MemoryStore } from "@plinycode/core/memory"
+import type { GitRunner } from "@plinycode/shared/node"
 import type { ClineMessage } from "@shared/ExtensionMessage"
 import { parseMemoryProposal } from "@shared/memory-proposal"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { GitRunner } from "../context/git-snapshot"
 import { MemoryCoordinator, type MemoryCoordinatorDeps } from "./memory-coordinator"
 import { buildDistillTranscript, hasSuccessfulEdit, parseDistillReply } from "./memory-distiller"
-import { MemoryStore } from "./memory-store"
 
 const REMOTE: GitRunner = async (args) =>
 	args.join(" ") === "remote get-url origin"

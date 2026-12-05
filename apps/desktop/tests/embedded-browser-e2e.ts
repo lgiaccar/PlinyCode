@@ -80,6 +80,7 @@ const env: Record<string, string> = {
 		),
 	),
 	PLINY_DESKTOP_DATA: join(data, "state"),
+	CLINE_MEMORY_DATA_DIR: join(data, "memory"),
 	PLINY_DESKTOP_TEST_PROJECT: project,
 	PLINY_API_KEY: "embedded-browser-fixture-key",
 	PLINY_BASE_URL: `${origin}/v1`,

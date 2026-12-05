@@ -2,20 +2,25 @@ import { promises as fs } from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 import type { CoreSessionConfig } from "@plinycode/core"
-import { memoryBudgetTokens, parseMemoryBudget } from "@shared/memory-budget"
+import {
+	ConversationMemorySnapshots,
+	createRecallMemoryTool,
+	groupIdentity,
+	listMemoryEntries,
+	looksLikeChangeLog,
+	MemoryStore,
+	memoryBudgetTokens,
+	parseMemoryBudget,
+	rankMemories,
+	repoKeyFromIdentity,
+	selectMemories,
+} from "@plinycode/core/memory"
+import type { GitRunner } from "@plinycode/shared/node"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { GitRunner } from "../context/git-snapshot"
 import { installSessionTrace } from "../trace/session-trace"
-import { ConversationMemorySnapshots } from "./conversation-memory-snapshots"
 import { installMemory } from "./install-memory"
 import { MemoryCoordinator } from "./memory-coordinator"
 import { parseDistillReply } from "./memory-distiller"
-import { listMemoryEntries } from "./memory-file"
-import { looksLikeChangeLog } from "./memory-quality"
-import { rankMemories, selectMemories } from "./memory-retrieval"
-import { MemoryStore } from "./memory-store"
-import { createRecallMemoryTool } from "./memory-tools"
-import { groupIdentity, repoKeyFromIdentity } from "./repo-key"
 
 const remote =
 	(url = "https://github.com/org/repo"): GitRunner =>

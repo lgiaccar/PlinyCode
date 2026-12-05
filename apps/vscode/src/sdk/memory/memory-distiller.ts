@@ -4,18 +4,18 @@
 // the ones they keep are saved.
 
 import { offTheRecordMessageIndices } from "@plinycode/core"
-import { MEMORY_TYPES, type MemoryScope, type MemoryType } from "@shared/memory"
-import { extractJsonObjects } from "../router/router-classifier"
-import { messageToText } from "./conversation-search"
 import {
 	hasNearDuplicate,
+	looksLikeChangeLog,
 	MAX_ENTRY_CHARS,
 	memoryEntryKey,
 	memoryEntryKeys,
 	normalizeEntryText,
 	stripEntryMeta,
-} from "./memory-file"
-import { looksLikeChangeLog } from "./memory-quality"
+} from "@plinycode/core/memory"
+import { MEMORY_TYPES, type MemoryScope, type MemoryType } from "@plinycode/shared"
+import { extractJsonObjects } from "../router/router-classifier"
+import { messageToText } from "./conversation-search"
 
 const MAX_DISTILL_TRANSCRIPT_CHARS = 24_000
 const MAX_MEMORY_CONTEXT_CHARS = 8_000
