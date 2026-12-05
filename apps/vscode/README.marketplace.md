@@ -29,9 +29,9 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 ## Desktop preview
 
-Use the pencil beside a chat in the project sidebar to rename it. Your chosen name stays with the conversation when you reopen Desktop.
+Paste a long block of text into the composer and it shows as a short placeholder such as `[Pasted text #1: 350 words]`. The complete text is still sent; choose **Expand** to see and edit it.
 
-[PlinyCode Desktop 0.1.17](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.17) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.17/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.18](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.18) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.18/docs/desktop-install.md)
 
 ## Features
 
