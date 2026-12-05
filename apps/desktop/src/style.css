@@ -356,6 +356,25 @@ pre {
 		monospace;
 	margin: 6px 0;
 }
+.thinking {
+	margin: 8px 0;
+	color: #a8b4ab;
+	font-size: 13px;
+}
+.thinking summary {
+	width: fit-content;
+	cursor: pointer;
+}
+.thinking > div {
+	margin: 6px 0;
+	padding-inline-start: 12px;
+	border-inline-start: 2px solid #39413e;
+	max-height: 12rem;
+	overflow-y: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
 .composer-area {
 	margin: 0 auto;
 	width: min(860px, 100%);

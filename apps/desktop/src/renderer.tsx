@@ -7,6 +7,7 @@ import { ContextControls } from "./context-controls";
 import {
 	type Action,
 	active,
+	completedAnswerId,
 	freshState,
 	type Permissions,
 	type Project,
@@ -121,13 +122,7 @@ function App() {
 	const task = state.tasks.find((item) => item.id === selected),
 		project = state.projects.find((item) => item.id === task?.projectId);
 	const busy = task && active(task);
-	const completedMessageId =
-		task?.status === "completed"
-			? task.messages
-					.slice()
-					.reverse()
-					.find((message) => message.role === "assistant")?.id
-			: undefined;
+	const completedMessageId = completedAnswerId(task);
 	const suggestionKey =
 		draft.ready && completedMessageId && task
 			? `${task.id}:${completedMessageId}`
@@ -430,6 +425,11 @@ function App() {
 										<div className="activity" key={entry.id}>
 											◇ {entry.text}
 										</div>
+									) : entry.role === "thinking" ? (
+										<details className="thinking" key={entry.id}>
+											<summary>Thinking</summary>
+											<div>{entry.text}</div>
+										</details>
 									) : (
 										<ChatMessage
 											key={entry.id}

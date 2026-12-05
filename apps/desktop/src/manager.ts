@@ -773,9 +773,9 @@ export class TaskManager {
 			let stderr = "",
 				done = false;
 			let completedStatus: "completed" | "failed" = "failed";
-			let response = message("assistant", "");
+			let response: Message | undefined;
+			let thinking: Message | undefined;
 			let steered = false;
-			task.messages.push(response);
 			child.stderr.on("data", (chunk) => {
 				stderr = (stderr + chunk.toString()).slice(-4000);
 			});
@@ -807,8 +807,8 @@ export class TaskManager {
 						task.messages.push(
 							message("activity", "Steering received by the agent."),
 						);
-						response = message("assistant", "");
-						task.messages.push(response);
+						response = undefined;
+						thinking = undefined;
 						this.changed();
 						this.deliverSteering(task);
 					} else if (entry) {
@@ -864,7 +864,19 @@ export class TaskManager {
 					})();
 				}
 				if (event.type === "text") {
+					if (event.start || !response) {
+						response = message("assistant", "");
+						task.messages.push(response);
+					}
 					response.text += event.text;
+					this.streamed();
+				}
+				if (event.type === "thinking") {
+					if (event.start || !thinking) {
+						thinking = message("thinking", "");
+						task.messages.push(thinking);
+					}
+					thinking.text += event.text;
 					this.streamed();
 				}
 				if (event.type === "context") {
@@ -909,7 +921,10 @@ export class TaskManager {
 				if (event.type === "done") {
 					done = true;
 					run.ready = false;
-					if (event.text && !steered) response.text = redact(event.text);
+					if (event.text && !steered) {
+						if (response) response.text = redact(event.text);
+						else task.messages.push(message("assistant", redact(event.text)));
+					}
 					completedStatus = event.status;
 					task.error = event.error ? redact(event.error) : undefined;
 					delete task.input;

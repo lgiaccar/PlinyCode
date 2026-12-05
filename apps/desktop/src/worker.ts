@@ -38,6 +38,7 @@ import { connectServers } from "./mcp";
 import { mcpSecretValues } from "./mcp-contracts";
 import { prCreateSchema } from "./pr-contracts";
 import { workspacePrompt } from "./project-folders";
+import { ReplyStream } from "./reply-stream";
 import type { RouterOrders } from "./router-contracts";
 
 export function policies(p: Permissions): Record<string, ToolPolicy> {
@@ -197,7 +198,7 @@ async function run(input: RunInput) {
 	const secrets = [apiKey, ...mcpSecretValues(servers)];
 	configureArtifactRedaction(secrets);
 	const clean = (text: string) => redact(text, secrets);
-	const stream = new StreamRedactor(secrets);
+	const reply = new ReplyStream(secrets, send);
 	const childStreams = new Map<string, StreamRedactor>();
 	let mcp: Awaited<ReturnType<typeof connectServers>> | undefined;
 	let result: WorkerEvent = {
@@ -283,8 +284,7 @@ async function run(input: RunInput) {
 					([, text]) => text === event.payload.prompt,
 				);
 				if (match) {
-					const tail = stream.flush();
-					if (tail) send({ type: "text", text: tail });
+					reply.finishReply();
 					steering.delete(match[0]);
 					send({ type: "steering", id: match[0], status: "received" });
 				}
@@ -346,14 +346,7 @@ async function run(input: RunInput) {
 			}
 			if (item.type === "done") finishReason = item.reason;
 			if (item.type === "error") finishReason = "error";
-			if (
-				item.type === "content_start" &&
-				item.contentType === "text" &&
-				item.text
-			) {
-				const text = stream.push(item.text);
-				if (text) send({ type: "text", text });
-			}
+			reply.accept(item);
 			if (item.type === "content_start" && item.contentType === "tool")
 				send({ type: "activity", text: `Tool: ${item.toolName}` });
 		});
@@ -496,8 +489,7 @@ async function run(input: RunInput) {
 		context?.service.stop();
 		await mcp?.close().catch(() => {});
 		await store?.close();
-		const text = stream.flush();
-		if (text) send({ type: "text", text });
+		reply.finishReply();
 		send(result);
 	}
 }
