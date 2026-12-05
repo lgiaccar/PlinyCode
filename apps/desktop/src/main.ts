@@ -464,6 +464,9 @@ else {
 							action.worktree,
 						).id;
 						break;
+					case "renameTask":
+						manager.renameTask(action.id, action.title);
+						break;
 					case "projectSettings": {
 						const source = await manager.updateProject(action.id, {
 							name: action.name,

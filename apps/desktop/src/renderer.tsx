@@ -13,6 +13,7 @@ import {
 	type Project,
 	type Settings,
 	type State,
+	type Task,
 } from "./contracts";
 import { BrowserSettings } from "./integration-settings";
 import { McpSettings } from "./mcp-settings";
@@ -23,6 +24,7 @@ import {
 	projectFolders,
 	taskFolders,
 } from "./project-folders";
+import { RenameChatDialog } from "./rename-chat-dialog";
 import type { DesktopModelCatalog } from "./router-contracts";
 import { ModelPicker, RouterSettings } from "./router-settings";
 import { UpdateControls } from "./update-controls";
@@ -80,6 +82,8 @@ function PermissionsEditor({
 }
 function App() {
 	const browser = useBrowserPane();
+	const [renamingChat, setRenamingChat] =
+		useState<Pick<Task, "id" | "title">>();
 	const [prTaskId, setPrTaskId] = useState<string>();
 	const [modelCatalog, setModelCatalog] = useState<DesktopModelCatalog>();
 	async function attachFiles() {
@@ -254,22 +258,41 @@ function App() {
 												(conversation) => conversation.projectId === item.id,
 											)
 											.map((conversation) => (
-												<button
-													type="button"
-													key={conversation.id}
-													className={`chat-link ${selected === conversation.id ? "selected" : ""}`}
-													onClick={() => {
-														select(conversation.id);
-														setReply("");
-														setCached(false);
-													}}
-												>
-													<span
-														className={`status-dot ${(state.commands ?? []).some((command) => command.taskId === conversation.id && command.status === "running") ? "running" : conversation.status}`}
-													/>
-													<span>{conversation.title}</span>
-													{conversation.status === "needs_input" && <b>!</b>}
-												</button>
+												<div className="chat-row" key={conversation.id}>
+													<button
+														type="button"
+														className={`chat-link ${selected === conversation.id ? "selected" : ""}`}
+														title={conversation.title}
+														onClick={() => {
+															select(conversation.id);
+															setReply("");
+															setCached(false);
+														}}
+													>
+														<span
+															className={`status-dot ${(state.commands ?? []).some((command) => command.taskId === conversation.id && command.status === "running") ? "running" : conversation.status}`}
+														/>
+														<span id={`chat-title-${conversation.id}`}>
+															{conversation.title}
+														</span>
+														{conversation.status === "needs_input" && <b>!</b>}
+													</button>
+													<button
+														type="button"
+														className="rename-chat"
+														title="Rename chat"
+														aria-label="Rename chat"
+														aria-describedby={`chat-title-${conversation.id}`}
+														onClick={() =>
+															setRenamingChat({
+																id: conversation.id,
+																title: conversation.title,
+															})
+														}
+													>
+														✎
+													</button>
+												</div>
 											))}
 									</section>
 								))}
@@ -885,12 +908,25 @@ function App() {
 			<BrowserPane
 				browser={browser}
 				covered={
-					!!(settings || projectSettings || diff !== undefined || prTaskId)
+					!!(
+						settings ||
+						projectSettings ||
+						diff !== undefined ||
+						prTaskId ||
+						renamingChat
+					)
 				}
 				owner={
 					state.tasks.find((item) => item.id === browser.state?.owner)?.title
 				}
 			/>
+			{renamingChat && (
+				<RenameChatDialog
+					chat={renamingChat}
+					onState={setState}
+					onClose={() => setRenamingChat(undefined)}
+				/>
+			)}
 			{settings && (
 				<div className="modal-backdrop">
 					<section className="modal">

@@ -112,6 +112,8 @@ export interface Task {
 	id: string;
 	projectId: string;
 	title: string;
+	/** Preserve an explicit title when the first prompt is sent or restarted. */
+	titleEdited?: boolean;
 	model: string;
 	permissions: Permissions;
 	status: TaskStatus;
@@ -176,6 +178,7 @@ export function completedAnswerId(task?: Task): string | undefined {
 			return message.text.trim() ? message.id : undefined;
 	}
 }
+export const maxTaskTitleLength = 200;
 export const actionSchema = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("setContextEnabled"),
@@ -291,6 +294,16 @@ export const actionSchema = z.discriminatedUnion("type", [
 		type: z.literal("createTask"),
 		projectId: z.string().uuid(),
 		worktree: z.boolean(),
+	}),
+	z.object({
+		type: z.literal("renameTask"),
+		id: z.string().uuid(),
+		title: z
+			.string()
+			.trim()
+			.min(1)
+			.max(maxTaskTitleLength)
+			.regex(/^[^\r\n\u2028\u2029]+$/u),
 	}),
 	z.object({
 		type: z.literal("setWorktree"),

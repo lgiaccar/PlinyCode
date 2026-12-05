@@ -69,6 +69,51 @@ test("task defaults are copied; running tasks reopen as interrupted without repl
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+test("custom conversation titles survive the first prompt and persist across reopening", async () => {
+	const dir = await scratch();
+	const file = join(dir, "state.json");
+	const manager = new TaskManager(
+		new DesktopStore(file),
+		dir,
+		process.execPath,
+		"unused",
+		() => {},
+		async () => {
+			throw new Error("Offline fixture");
+		},
+	);
+	try {
+		const project = await manager.addProject(dir);
+		const task = manager.createTask(project.id);
+		const other = manager.createTask(project.id);
+		manager.renameTask(task.id, "Review drawings");
+		manager.send(task.id, "Inspect the assembly");
+		expect(task.title).toBe("Review drawings");
+		manager.send(other.id, "Use first line\nMore detail");
+		expect(other.title).toBe("Use first line");
+		manager.renameTask(task.id, "Assembly review");
+		expect(task.messages[0].text).toBe("Inspect the assembly");
+	} finally {
+		await manager.close();
+	}
+	try {
+		expect(
+			new DesktopStore(file).state.tasks.map((task) => task.title),
+		).toEqual(["Use first line", "Assembly review"]);
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+test("rename requests accept a trimmed single-line title", () => {
+	const action = { type: "renameTask", id: crypto.randomUUID() } as const;
+	expect(actionSchema.parse({ ...action, title: "  日本語 🗂  " })).toEqual({
+		...action,
+		title: "日本語 🗂",
+	});
+	for (const title of ["   ", "a\nb", "x".repeat(201)]) {
+		expect(actionSchema.safeParse({ ...action, title }).success).toBe(false);
+	}
+});
 test("IPC validates identifiers and settings; corrupt history is preserved", async () => {
 	expect(
 		actionSchema.safeParse({ type: "send", id: "../other", prompt: "run" })

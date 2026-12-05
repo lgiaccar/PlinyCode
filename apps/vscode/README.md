@@ -29,9 +29,9 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 ## Desktop preview
 
-Desktop 0.1.16 adds a collapsible **Thinking** section to chat. Open it to read the model's thinking as it streams or when you revisit a saved reply.
+Use the pencil beside a chat in the project sidebar to rename it. Your chosen name stays with the conversation when you reopen Desktop.
 
-[PlinyCode Desktop 0.1.16](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.16) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.16/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.17](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.17) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.17/docs/desktop-install.md)
 
 ## Features
 

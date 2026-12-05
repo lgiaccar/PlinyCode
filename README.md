@@ -26,8 +26,8 @@ context inspection, delivery evidence and an attention inbox.
 ## What it is
 
 **Desktop preview:** download the Windows one-click installer or Ubuntu DEB/AppImage from
-[PlinyCode Desktop 0.1.16](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.16).
-Desktop 0.1.16 adds a collapsible **Thinking** section to chat. Open it to read the model's thinking as it streams or when you revisit a saved reply.
+[PlinyCode Desktop 0.1.17](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.17).
+Use the pencil beside a chat in the project sidebar to rename it. Your chosen name stays with the conversation when you reopen Desktop.
 Name a project, select its folders, and work across them in a single chat. Rename projects and add or remove folders in Project settings; existing chats keep their original folders. Multi-folder chats edit the selected folders directly. See the [multi-folder project guide](docs/desktop.md#multi-folder-projects). See [installation and in-app updates](docs/desktop-install.md).
 
 **Standalone CLI:** download the Windows x64 ZIP or Linux x64 tarball from

@@ -32,7 +32,7 @@
     },
     "apps/desktop": {
       "name": "@plinycode/desktop",
-      "version": "0.1.16",
+      "version": "0.1.17",
       "dependencies": {
         "@plinycode/core": "workspace:*",
         "@plinycode/llms": "workspace:*",
