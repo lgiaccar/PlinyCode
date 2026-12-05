@@ -29,9 +29,9 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 ## Desktop preview
 
-Save a conversation as Markdown from the chat header. In an empty composer, press Up to recall a prompt from that chat or Left and Right to browse suggested follow-ups.
+The compact composer keeps the edit destination, model, and permissions in view. Use **Needs your input** to jump to a waiting chat, or **Review diff** to inspect changes file by file.
 
-[PlinyCode Desktop 0.1.20](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.20) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.20/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.21](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.21) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.21/docs/desktop-install.md)
 
 ## Features
 
