@@ -33,6 +33,7 @@ const state: State = {
 		model: "pliny/auto-free",
 		permissions,
 		autoCheckUpdates: false,
+		alwaysHideThinking: false,
 		subagents: { maxConcurrent: 3, maxDepth: 1 },
 	},
 	projects: [

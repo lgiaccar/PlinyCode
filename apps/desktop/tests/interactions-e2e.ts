@@ -102,6 +102,16 @@ try {
 	await thinking.getByText(reasoning, { exact: true }).waitFor();
 	await thinking.locator("summary").press("Space");
 	assert.equal(await thinking.getAttribute("open"), null);
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("checkbox", { name: "Always hide thinking" }).check();
+	await page.getByRole("button", { name: "Save defaults" }).click();
+	await thinking.waitFor({ state: "detached" });
+	assert.equal(
+		await page
+			.getByRole("combobox", { name: "Model", exact: true })
+			.inputValue(),
+		"pliny/auto-free",
+	);
 	chunk(
 		requests[0].output,
 		Array.from(
@@ -187,10 +197,14 @@ try {
 		),
 		"Queued follow-up must wait for its own turn",
 	);
+	const hiddenReasoning = "Checking the correction before replying.";
+	chunk(requests[1].output, { reasoning_content: hiddenReasoning });
 	chunk(
 		requests[1].output,
 		"Correction applied. [Open docs](https://example.com/docs) [Unsafe](file:///C:/unsafe.exe)",
 	);
+	await page.getByRole("link", { name: "Open docs" }).waitFor();
+	assert.equal(await thinking.count(), 0);
 	chunk(requests[1].output, "", true);
 	await until(() => requests.length >= 3);
 	assert.ok(
@@ -201,8 +215,7 @@ try {
 	chunk(requests[2].output, "Follow-up completed.");
 	chunk(requests[2].output, "", true);
 	await page.locator("header .badge.completed").waitFor();
-	assert.equal(await thinking.count(), 1);
-	assert.equal(await thinking.getAttribute("open"), null);
+	assert.equal(await thinking.count(), 0);
 	assert.equal(
 		await page
 			.locator(".message.assistant")
@@ -308,11 +321,24 @@ try {
 			)?.value === "Draft A saved immediately before closing",
 	);
 	const savedThinking = page.locator("details.thinking");
-	assert.equal(await savedThinking.getAttribute("open"), null);
-	await savedThinking.locator("summary").click();
-	await savedThinking.getByText(reasoning, { exact: true }).waitFor();
+	assert.equal(await savedThinking.count(), 0);
+	await page.getByText("Follow-up completed.", { exact: true }).waitFor();
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	const hideThinking = page.getByRole("checkbox", {
+		name: "Always hide thinking",
+	});
+	assert.equal(await hideThinking.isChecked(), true);
+	await hideThinking.uncheck();
+	await page.getByRole("button", { name: "Save defaults" }).click();
+	for (const text of [reasoning, hiddenReasoning]) {
+		const row = savedThinking.filter({ hasText: text });
+		await row.waitFor();
+		assert.equal(await row.getAttribute("open"), null);
+		await row.locator("summary").click();
+		await row.getByText(text, { exact: true }).waitFor();
+	}
 	console.log(
-		"PASS: reasoning streams into a collapsed keyboard disclosure, redacts split credentials, and reopens after restart",
+		"PASS: FreeAuto thinking can be hidden during streaming and restored after restart, with split credentials redacted",
 	);
 	await page.locator(".chat-link").nth(0).click();
 	await page.waitForFunction(

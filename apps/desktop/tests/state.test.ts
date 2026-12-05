@@ -11,7 +11,7 @@ async function scratch() {
 	await mkdir(scratchRoot, { recursive: true });
 	return mkdtemp(join(scratchRoot, "desktop-test-"));
 }
-test("existing installations enable update checks once and retain an explicit opt-out", async () => {
+test("existing installations receive new display and update defaults and retain saved choices", async () => {
 	const dir = await scratch();
 	const file = join(dir, "state.json");
 	const original = new DesktopStore(file).state;
@@ -28,9 +28,13 @@ test("existing installations enable update checks once and retain an explicit op
 	);
 	const migrated = new DesktopStore(file);
 	expect(migrated.state.settings.autoCheckUpdates).toBe(true);
+	expect(migrated.state.settings.alwaysHideThinking).toBe(false);
 	migrated.state.settings.autoCheckUpdates = false;
+	migrated.state.settings.alwaysHideThinking = true;
 	migrated.save();
-	expect(new DesktopStore(file).state.settings.autoCheckUpdates).toBe(false);
+	const reopened = new DesktopStore(file);
+	expect(reopened.state.settings.autoCheckUpdates).toBe(false);
+	expect(reopened.state.settings.alwaysHideThinking).toBe(true);
 });
 test("task defaults are copied; running tasks reopen as interrupted without replay", async () => {
 	const dir = await scratch();

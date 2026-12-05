@@ -42,6 +42,10 @@ When a model shares its thinking, Desktop shows a collapsed **Thinking** section
 in the conversation. Select it to read along while the model responds, then
 select it again to collapse it. You can also expand a section in a saved chat.
 
+To hide the entire row across all chats, open **Settings**, select **Always hide
+thinking**, and choose **Save defaults**. You can keep using FreeAuto. Turn the
+setting off to see the collapsed sections again, including in saved chats.
+
 ## Agents, skills and rules
 
 The prompt's **Agents, skills & rules** button lists the custom agents, skills

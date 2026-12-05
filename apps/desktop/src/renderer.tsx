@@ -469,10 +469,12 @@ function App() {
 											◇ {entry.text}
 										</div>
 									) : entry.role === "thinking" ? (
-										<details className="thinking" key={entry.id}>
-											<summary>Thinking</summary>
-											<div>{entry.text}</div>
-										</details>
+										!state.settings.alwaysHideThinking && (
+											<details className="thinking" key={entry.id}>
+												<summary>Thinking</summary>
+												<div>{entry.text}</div>
+											</details>
+										)
 									) : (
 										<ChatMessage
 											key={entry.id}
@@ -988,6 +990,19 @@ function App() {
 				<div className="modal-backdrop">
 					<section className="modal">
 						<h2>App settings</h2>
+						<label>
+							<input
+								type="checkbox"
+								checked={settings.alwaysHideThinking}
+								onChange={(event) =>
+									setSettings({
+										...settings,
+										alwaysHideThinking: event.target.checked,
+									})
+								}
+							/>{" "}
+							Always hide thinking
+						</label>
 						<label>
 							<input
 								type="checkbox"

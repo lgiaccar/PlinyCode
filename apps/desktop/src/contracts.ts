@@ -54,6 +54,7 @@ export const defaultPermissions: Permissions = {
 export const settingsSchema = z.object({
 	routerOrders: routerOrdersSchema.optional(),
 	autoCheckUpdates: z.boolean().default(true),
+	alwaysHideThinking: z.boolean().default(false),
 	permissions: permissionsSchema,
 	model: z.string().min(1).max(200),
 	subagents: z.object({
@@ -165,6 +166,7 @@ export const freshState = (): State => ({
 	tasks: [],
 	settings: {
 		autoCheckUpdates: true,
+		alwaysHideThinking: false,
 		permissions: { ...defaultPermissions },
 		model: "pliny/auto-free",
 		subagents: { maxConcurrent: 3, maxDepth: 1 },
