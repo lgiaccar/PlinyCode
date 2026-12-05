@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHandlerAsync } from "@plinycode/llms";
 import type { NextPromptResult } from "@plinycode/shared";
@@ -16,6 +17,7 @@ import {
 import type { BrowserStatus } from "./browser-contracts";
 import type { DesktopContext } from "./context-contracts";
 import { actionSchema, active } from "./contracts";
+import { conversationMarkdown } from "./conversation-markdown";
 import type { DesktopUpdate } from "./desktop-update";
 import { DraftStore } from "./draft-store";
 import { EmbeddedBrowser } from "./embedded-browser";
@@ -24,6 +26,7 @@ import { taskDiff } from "./git";
 import { Integrations } from "./integrations";
 import { webLink } from "./links";
 import { TaskManager } from "./manager";
+import { mcpSecretValues } from "./mcp-contracts";
 import { desktopModelCatalog, validateRouterOrders } from "./model-catalog";
 import { DesktopNextPrompt } from "./next-prompt";
 import type { PrPreview } from "./pr-contracts";
@@ -247,6 +250,26 @@ else {
 					}
 					case "loadDrafts":
 						return { state: store.state, drafts: drafts.drafts };
+					case "exportMarkdown": {
+						const task = manager.task(action.id);
+						const stamp = new Date(task.createdAt)
+							.toISOString()
+							.replaceAll(":", "-");
+						const { canceled, filePath } = await dialog.showSaveDialog(window, {
+							title: "Export conversation as Markdown",
+							defaultPath: `PlinyCode-chat-${stamp}.md`,
+							filters: [{ name: "Markdown", extensions: ["md"] }],
+						});
+						if (canceled || !filePath) break;
+						const secrets = [
+							await getPlinyApiKey().catch(() => ""),
+							...mcpSecretValues(servers()),
+						];
+						await writeFile(filePath, conversationMarkdown(task, secrets), {
+							mode: 0o600,
+						});
+						break;
+					}
 					case "saveDraft":
 						manager.task(action.id);
 						drafts.save(action.id, {

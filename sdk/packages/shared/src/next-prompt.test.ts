@@ -26,11 +26,24 @@ describe("next prompt suggestions", () => {
 			'[""]',
 			JSON.stringify(["a".repeat(201)]),
 			JSON.stringify(["a\nb"]),
-			JSON.stringify(["`test`"]),
-			'["a","b","c","d"]',
+			JSON.stringify(["```test```"]),
+			'Here are suggestions: ["Add tests."]',
 		])
 			expect(cleanNextPrompts(value)).toBeUndefined();
 		expect(cleanNextPrompts("[]")).toEqual([]);
+		expect(
+			cleanNextPrompts(
+				JSON.stringify([
+					"Test `parse()`.",
+					"x".repeat(201),
+					null,
+					"test `parse()`.",
+					"Check the fixtures.",
+					"Review errors.",
+					"One more.",
+				]),
+			),
+		).toEqual(["Test `parse()`.", "Check the fixtures.", "Review errors."]);
 		expect(
 			cleanNextPrompts('[" Add tests. ","add tests.","Review changes."]'),
 		).toEqual(["Add tests.", "Review changes."]);
