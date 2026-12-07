@@ -69,6 +69,7 @@ export const settingsSchema = z.object({
 	routerOrders: routerOrdersSchema.optional(),
 	autoCheckUpdates: z.boolean().default(true),
 	alwaysHideThinking: z.boolean().default(false),
+	notifyTasks: z.boolean().default(true),
 	memoryEnabled: z.boolean().default(true),
 	permissions: permissionsSchema,
 	model: z.string().min(1).max(200),
@@ -189,6 +190,7 @@ export const freshState = (): State => ({
 	settings: {
 		autoCheckUpdates: true,
 		alwaysHideThinking: false,
+		notifyTasks: true,
 		memoryEnabled: true,
 		permissions: { ...defaultPermissions },
 		model: "pliny/auto-free",
@@ -387,6 +389,8 @@ export type Action = Exclude<
 	{ type: "saveDraft" }
 >;
 export interface DesktopApi {
+	/** Main asks the renderer to open a chat, for example from a notification. */
+	subscribeSelect(listener: (taskId: string) => void): () => void;
 	saveDraft(id: string, draft: SavedDraft): Promise<void>;
 	invoke(action: Action): Promise<{
 		state: State;
