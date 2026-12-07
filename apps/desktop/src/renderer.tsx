@@ -38,6 +38,7 @@ import {
 	taskFolders,
 } from "./project-folders";
 import { RenameChatDialog } from "./rename-chat-dialog";
+import { ReplyMarkdown } from "./reply-markdown";
 import type { DesktopModelCatalog } from "./router-contracts";
 import { ModelPicker, RouterSettings } from "./router-settings";
 import { useChatScroll } from "./use-chat-scroll";
@@ -506,7 +507,9 @@ function App() {
 									) : entry.role === "thinking" ? (
 										<details className="thinking" key={entry.id}>
 											<summary>Thinking</summary>
-											<div>{entry.text}</div>
+											<div>
+												<ReplyMarkdown text={entry.text} invoke={invoke} />
+											</div>
 										</details>
 									) : (
 										<ChatMessage
@@ -547,7 +550,9 @@ function App() {
 											Sub-agent · {agent.status} · {agent.id}
 										</summary>
 										{agent.tool && <p>Latest tool: {agent.tool}</p>}
-										<pre>{agent.text}</pre>
+										<div className="subagent-output">
+											<ReplyMarkdown text={agent.text} invoke={invoke} />
+										</div>
 										{agent.inputTokens !== undefined && (
 											<small>
 												Tokens: {agent.inputTokens} input /{" "}

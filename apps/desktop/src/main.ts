@@ -312,6 +312,9 @@ else {
 					case "removePending":
 						manager.removePending(action.id, action.messageId);
 						break;
+					case "copyText":
+						clipboard.writeText(action.text);
+						break;
 					case "copyMessage": {
 						const entry = manager
 							.task(action.id)

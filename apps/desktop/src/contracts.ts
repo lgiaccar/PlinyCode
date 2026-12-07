@@ -245,6 +245,10 @@ export const actionSchema = z.discriminatedUnion("type", [
 		messageId: z.string().uuid(),
 	}),
 	z.object({
+		type: z.literal("copyText"),
+		text: z.string().max(2_000_000),
+	}),
+	z.object({
 		type: z.literal("copyMessage"),
 		id: z.string().uuid(),
 		messageId: z.string().uuid(),
