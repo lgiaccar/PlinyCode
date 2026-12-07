@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { searchChats } from "./chat-search";
 import { active, type Project, type State, type Task } from "./contracts";
 import { DesktopIcon as Icon } from "./desktop-icon";
 import { projectFolders } from "./project-folders";
@@ -8,6 +9,8 @@ interface Props {
 	state: State;
 	selected?: string;
 	browserVisible: boolean;
+	/** Increments when the user asks to search chats (Ctrl+K). */
+	searchFocus?: number;
 	onSelect: (task: Task) => void;
 	onProject: (project: Project | "new") => void;
 	onNewChat: (project: Project) => void;
@@ -20,6 +23,7 @@ export function ChatSidebar({
 	state,
 	selected,
 	browserVisible,
+	searchFocus = 0,
 	onSelect,
 	onProject,
 	onNewChat,
@@ -30,6 +34,15 @@ export function ChatSidebar({
 	const [expanded, setExpanded] = useState(false);
 	const [waitingOnly, setWaitingOnly] = useState(false);
 	const toggle = useRef<HTMLButtonElement>(null);
+	const searchInput = useRef<HTMLInputElement>(null);
+	const [query, setQuery] = useState("");
+	const found = query.trim() ? searchChats(state.tasks, query) : undefined;
+	useEffect(() => {
+		if (!searchFocus) return;
+		setExpanded(true);
+		searchInput.current?.focus();
+		searchInput.current?.select();
+	}, [searchFocus]);
 	const waiting = state.tasks.filter((task) => task.input);
 	const runningCommands = (state.commands ?? []).filter(
 		(command) => command.status === "running",
@@ -110,6 +123,30 @@ export function ChatSidebar({
 				<span className="waiting-label">Needs your input</span>
 				<strong aria-hidden="true">{waiting.length}</strong>
 			</button>
+			<search className="sidebar-search">
+				<Icon name="search" />
+				<input
+					ref={searchInput}
+					type="search"
+					placeholder="Search chats (Ctrl+K)"
+					aria-label="Search chats"
+					value={query}
+					onChange={(event) => setQuery(event.target.value)}
+					onKeyDown={(event) => {
+						if (event.key === "Escape" && query) {
+							event.stopPropagation();
+							setQuery("");
+						}
+						if (event.key === "Enter" && found?.size) {
+							const first = state.tasks.find((task) => found.has(task.id));
+							if (first) openChat(first);
+						}
+					}}
+				/>
+			</search>
+			{found && !found.size && (
+				<p className="search-empty">No matching chats</p>
+			)}
 			<nav
 				className="project-list"
 				id="desktop-project-list"
@@ -120,7 +157,11 @@ export function ChatSidebar({
 						(project) =>
 							!!project.archived === archived &&
 							(!waitingOnly ||
-								waiting.some((task) => task.projectId === project.id)),
+								waiting.some((task) => task.projectId === project.id)) &&
+							(!found ||
+								state.tasks.some(
+									(task) => task.projectId === project.id && found.has(task.id),
+								)),
 					);
 					return (
 						<div
@@ -131,7 +172,9 @@ export function ChatSidebar({
 							{projects.map((project) => {
 								const folders = projectFolders(project);
 								const chats = (waitingOnly ? waiting : state.tasks).filter(
-									(chat) => chat.projectId === project.id,
+									(chat) =>
+										chat.projectId === project.id &&
+										(!found || found.has(chat.id)),
 								);
 								return (
 									<section className="project" key={project.id}>
@@ -192,6 +235,11 @@ export function ChatSidebar({
 															<span id={`chat-title-${chat.id}`}>
 																{chat.title}
 															</span>
+															{found?.get(chat.id)?.snippet && (
+																<small className="search-snippet">
+																	{found.get(chat.id)?.snippet}
+																</small>
+															)}
 															{chat.input && (
 																<small>
 																	{chat.input.kind === "approval"
