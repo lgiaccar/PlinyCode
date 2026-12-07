@@ -40,8 +40,12 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "Expected a numeric run ID."; exit 1; }
           read -r name event branch conclusion sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
             --jq '[.name, .event, .head_branch, .conclusion, .head_sha] | @tsv')
-          if [ "$name/$event/$branch/$conclusion" != "desktop-test/push/stage/success" ]; then
-            echo "Run $RUN_ID is $name/$event/$branch/$conclusion; only a green desktop-test push to stage is published."
+          # A manual run accepts a desktop-test run started by hand on stage too, for when
+          # GitHub never starts the run for the push itself.
+          allowed="desktop-test/push/stage/success"
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && allowed="$allowed desktop-test/workflow_dispatch/stage/success"
+          if [[ " $allowed " != *" $name/$event/$branch/$conclusion "* ]]; then
+            echo "Run $RUN_ID is $name/$event/$branch/$conclusion; only a green desktop-test run on stage is published."
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"

@@ -339,7 +339,8 @@ To release Desktop, merge a PR to `stage` that bumps `apps/desktop/package.json`
 `desktop-release` workflow (`.github/workflows/desktop-release.yml`) publishes it from the
 installers that run built and tested; nothing is rebuilt. It:
 
-1. Accepts only a green `desktop-test` run for a push to `stage`, and checks out that run's commit.
+1. Accepts only a green `desktop-test` run for a push to `stage` (a manual run also accepts one
+   started by hand on `stage`), and checks out that run's commit.
 2. Does nothing when `desktop-v<version>` is already released, so later pushes without a version
    bump are no-ops, and fails when the release notes file is missing.
 3. Downloads `PlinyCode-Desktop-Windows-x64` and `PlinyCode-Desktop-ubuntu-22.04-x64`, and checks
@@ -353,7 +354,10 @@ installers that run built and tested; nothing is rebuilt. It:
 
 The logic is in `apps/desktop/scripts/release-assets.ts` (tested by `apps/desktop/tests/release.test.ts`).
 To publish from a specific earlier run, for example after fixing a failed publication, dispatch
-`desktop-release` with `run-id` set to that green `desktop-test` run. A failed publication leaves at
+`desktop-release` with `run-id` set to that green `desktop-test` run. When GitHub never starts
+`desktop-test` for the push (the run stays queued with no jobs), dispatch `desktop-test` on `stage`
+and then `desktop-release` with that run's ID: a manual `desktop-release` also accepts a green
+`desktop-test` run started by hand on `stage`. A failed publication leaves at
 most an unpublished draft; delete it before retrying. Afterwards, follow the public repository
 information review above, including download links and About metadata.
 
