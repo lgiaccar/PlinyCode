@@ -5,6 +5,21 @@ provides a Windows and Ubuntu x64 desktop shell with projects, saved chats, a de
 engine worker, permissions and worktrees. It is not the complete desktop release
 described in the [implementation plan](desktop-plan.md).
 
+## Search and keyboard shortcuts
+
+Type in **Search chats** at the top of the sidebar to filter chats by title and
+conversation text. Every word must appear; case is ignored. When the match is
+inside the conversation, a short excerpt appears under the chat's title. Press
+**Enter** to open the first match and **Escape** to clear the search.
+
+| Shortcut (Cmd on macOS) | Action |
+| --- | --- |
+| Ctrl+K | Search chats |
+| Ctrl+F | Find in the open chat; Enter and Shift+Enter move between matches, Escape closes |
+| Ctrl+N | New chat in the current project |
+| Ctrl+L | Move to the message box |
+| Alt+↑ / Alt+↓ | Previous or next chat, in sidebar order |
+
 ## Markdown in replies
 
 PlinyCode's replies are rendered as GitHub-flavored Markdown: headings, lists,
