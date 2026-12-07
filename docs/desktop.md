@@ -5,6 +5,21 @@ provides a Windows and Ubuntu x64 desktop shell with projects, saved chats, a de
 engine worker, permissions and worktrees. It is not the complete desktop release
 described in the [implementation plan](desktop-plan.md).
 
+## Search and keyboard shortcuts
+
+Type in **Search chats** at the top of the sidebar to filter chats by title and
+conversation text. Every word must appear; case is ignored. When the match is
+inside the conversation, a short excerpt appears under the chat's title. Press
+**Enter** to open the first match and **Escape** to clear the search.
+
+| Shortcut (Cmd on macOS) | Action |
+| --- | --- |
+| Ctrl+K | Search chats |
+| Ctrl+F | Find in the open chat; Enter and Shift+Enter move between matches, Escape closes |
+| Ctrl+N | New chat in the current project |
+| Ctrl+L | Move to the message box |
+| Alt+↑ / Alt+↓ | Previous or next chat, in sidebar order |
+
 ## Markdown in replies
 
 PlinyCode's replies are rendered as GitHub-flavored Markdown: headings, lists,
@@ -12,6 +27,17 @@ code blocks, links, tables (wide tables scroll sideways), task lists with
 checkboxes, ~~strikethrough~~ and bare URLs, which become links. Links open in
 your default browser. Raw HTML and images in a reply are not rendered; an image
 shows as its description. Your own messages are shown exactly as you typed them.
+
+## Notifications
+
+When Desktop is not the active window, it shows a system notification when a
+chat finishes, fails, or asks a question or permission. Click the notification
+to open that chat. The window title and taskbar show how many chats need you,
+for example `(2) PlinyCode Desktop`; on Windows the taskbar button also flashes.
+Finished chats stop counting once you return to Desktop; questions count until
+you answer them. Chats that were already finished when Desktop started do not
+notify. Turn this off in Settings with **Notify me when a task finishes, fails
+or needs an answer**.
 
 ## Long pastes
 

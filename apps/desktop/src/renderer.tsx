@@ -6,6 +6,7 @@ import { BrowserPane, useBrowserPane } from "./browser-pane";
 import { ChangeReviewDialog } from "./change-review-dialog";
 import { activitySummary, groupChatActivity } from "./chat-activity";
 import { ChatMessage } from "./chat-message";
+import { adjacentChat } from "./chat-search";
 import { ChatSidebar } from "./chat-sidebar";
 import { ContextControls } from "./context-controls";
 import {
@@ -22,6 +23,7 @@ import {
 } from "./contracts";
 import { DesktopIcon } from "./desktop-icon";
 import { draftPrompt } from "./drafts";
+import { FindBar } from "./find-bar";
 import { maxImageBytes } from "./images";
 import { BrowserSettings } from "./integration-settings";
 import { McpSettings } from "./mcp-settings";
@@ -203,6 +205,63 @@ function App() {
 		maxPromptLength,
 	);
 	const scroll = useChatScroll(selected);
+	const [finding, setFinding] = useState(false);
+	const [searchFocus, setSearchFocus] = useState(0);
+	function openChat(chat: Task) {
+		select(chat.id);
+		setCached(false);
+		setInputJump(
+			chat.input ? { taskId: chat.id, inputId: chat.input.id } : undefined,
+		);
+	}
+	function newChat(project: Project) {
+		void invoke({ type: "createTask", projectId: project.id, worktree: false });
+	}
+	// biome-ignore lint/correctness/useExhaustiveDependencies: closing find on chat change only.
+	useEffect(() => setFinding(false), [selected]);
+	// App-wide shortcuts; Ctrl on Windows and Linux, Cmd on macOS.
+	useEffect(() => {
+		function onKey(event: KeyboardEvent) {
+			if (event.defaultPrevented || event.isComposing) return;
+			const mod = event.ctrlKey || event.metaKey;
+			const key = event.key.toLowerCase();
+			const current = state.tasks.find((item) => item.id === selected);
+			if (mod && !event.shiftKey && !event.altKey && key === "k") {
+				event.preventDefault();
+				setSearchFocus((count) => count + 1);
+			} else if (mod && !event.shiftKey && !event.altKey && key === "f") {
+				if (!current) return;
+				event.preventDefault();
+				setFinding(true);
+			} else if (mod && !event.shiftKey && !event.altKey && key === "n") {
+				const project =
+					state.projects.find((item) => item.id === current?.projectId) ??
+					state.projects.find((item) => !item.archived);
+				if (!project || project.archived) return;
+				event.preventDefault();
+				newChat(project);
+			} else if (mod && !event.shiftKey && !event.altKey && key === "l") {
+				event.preventDefault();
+				composer.current?.focus();
+			} else if (
+				event.altKey &&
+				!mod &&
+				!event.shiftKey &&
+				(event.key === "ArrowUp" || event.key === "ArrowDown")
+			) {
+				const next = adjacentChat(
+					state,
+					selected,
+					event.key === "ArrowDown" ? 1 : -1,
+				);
+				if (!next) return;
+				event.preventDefault();
+				openChat(next);
+			}
+		}
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	});
 	const submitting = useRef(false);
 	const [sending, setSending] = useState(false);
 	const [pendingWorktree, setPendingWorktree] = useState<{
@@ -280,6 +339,7 @@ function App() {
 			.catch((error) => setError(String(error)));
 		return window.plinycode.subscribe(setState);
 	}, [invoke]);
+	useEffect(() => window.plinycode.subscribeSelect(select), []);
 	async function submit(delivery: "queue" | "steer" = "steer") {
 		if (
 			!task ||
@@ -363,23 +423,10 @@ function App() {
 				state={state}
 				selected={selected}
 				browserVisible={!!browser.state?.visible}
-				onSelect={(chat) => {
-					select(chat.id);
-					setCached(false);
-					setInputJump(
-						chat.input
-							? { taskId: chat.id, inputId: chat.input.id }
-							: undefined,
-					);
-				}}
+				searchFocus={searchFocus}
+				onSelect={openChat}
 				onProject={setProjectSettings}
-				onNewChat={(project) =>
-					void invoke({
-						type: "createTask",
-						projectId: project.id,
-						worktree: false,
-					})
-				}
+				onNewChat={newChat}
 				onRename={(chat) => setRenamingChat({ id: chat.id, title: chat.title })}
 				onSettings={() => setSettings(structuredClone(state.settings))}
 				onBrowser={() =>
@@ -470,6 +517,13 @@ function App() {
 								</strong>
 								<span title={task.cwd}>{task.cwd}</span>
 							</div>
+						)}
+						{finding && (
+							<FindBar
+								container={scroll.container}
+								version={task.messages}
+								onClose={() => setFinding(false)}
+							/>
 						)}
 						<div
 							className="conversation"
@@ -1149,6 +1203,19 @@ function App() {
 								}
 							/>{" "}
 							Check for Desktop updates automatically
+						</label>
+						<label>
+							<input
+								type="checkbox"
+								checked={settings.notifyTasks}
+								onChange={(event) =>
+									setSettings({
+										...settings,
+										notifyTasks: event.target.checked,
+									})
+								}
+							/>{" "}
+							Notify me when a task finishes, fails or needs an answer
 						</label>
 						<p>
 							Updates download and install only when you choose. DEB updates may
