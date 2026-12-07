@@ -1,0 +1,72 @@
+name: desktop-release
+# Publishes PlinyCode Desktop when desktop-test passes on a push to stage whose
+# apps/desktop/package.json version has no release yet. The release uses the
+# exact installers that run built and tested; nothing is rebuilt here.
+on:
+  workflow_run:
+    workflows: [desktop-test]
+    types: [completed]
+    branches: [stage]
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: "A successful desktop-test run on a stage push to publish from"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'stage')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run-id }}
+    steps:
+      - name: Resolve the tested run
+        id: run
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "Expected a numeric run ID."; exit 1; }
+          read -r name event branch conclusion sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+            --jq '[.name, .event, .head_branch, .conclusion, .head_sha] | @tsv')
+          if [ "$name/$event/$branch/$conclusion" != "desktop-test/push/stage/success" ]; then
+            echo "Run $RUN_ID is $name/$event/$branch/$conclusion; only a green desktop-test push to stage is published."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.run.outputs.sha }}
+      - uses: ./.github/actions/setup-toolchain
+        with:
+          install: "false"
+      - name: Decide whether this version is new
+        id: check
+        env:
+          RELEASE_SHA: ${{ steps.run.outputs.sha }}
+        run: echo "action=$(bun apps/desktop/scripts/release.ts --check)" >> "$GITHUB_OUTPUT"
+      - name: Download the tested installers
+        if: steps.check.outputs.action == 'publish'
+        run: |
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name PlinyCode-Desktop-Windows-x64 --dir ai_output/windows
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name PlinyCode-Desktop-ubuntu-22.04-x64 --dir ai_output/ubuntu
+          mkdir -p ai_output/desktop-release
+          find ai_output/windows ai_output/ubuntu -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name 'latest*.yml' \) \
+            -exec cp {} ai_output/desktop-release/ \;
+          ls -la ai_output/desktop-release
+      - name: Verify and publish without changing the latest release
+        if: steps.check.outputs.action == 'publish'
+        env:
+          RELEASE_SHA: ${{ steps.run.outputs.sha }}
+        run: bun apps/desktop/scripts/release.ts --publish ai_output/desktop-release
