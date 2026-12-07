@@ -16,6 +16,11 @@ const api: DesktopApi = {
 		ipcRenderer.on("plinycode:browser", receive);
 		return () => ipcRenderer.removeListener("plinycode:browser", receive);
 	},
+	subscribeSelect: (listener) => {
+		const receive = (_event: unknown, taskId: string) => listener(taskId);
+		ipcRenderer.on("plinycode:selectTask", receive);
+		return () => ipcRenderer.removeListener("plinycode:selectTask", receive);
+	},
 	subscribeUpdates: (listener) => {
 		const receive = (
 			_event: unknown,

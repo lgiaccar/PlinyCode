@@ -34,6 +34,7 @@ const state: State = {
 		permissions,
 		autoCheckUpdates: false,
 		alwaysHideThinking: false,
+		notifyTasks: true,
 		memoryEnabled: true,
 		subagents: { maxConcurrent: 3, maxDepth: 1 },
 	},

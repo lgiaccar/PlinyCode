@@ -244,6 +244,7 @@ function App() {
 			.catch((error) => setError(String(error)));
 		return window.plinycode.subscribe(setState);
 	}, [invoke]);
+	useEffect(() => window.plinycode.subscribeSelect(select), []);
 	async function submit(delivery: "queue" | "steer" = "steer") {
 		if (
 			!task ||
@@ -1112,6 +1113,19 @@ function App() {
 								}
 							/>{" "}
 							Check for Desktop updates automatically
+						</label>
+						<label>
+							<input
+								type="checkbox"
+								checked={settings.notifyTasks}
+								onChange={(event) =>
+									setSettings({
+										...settings,
+										notifyTasks: event.target.checked,
+									})
+								}
+							/>{" "}
+							Notify me when a task finishes, fails or needs an answer
 						</label>
 						<p>
 							Updates download and install only when you choose. DEB updates may
