@@ -24,6 +24,7 @@ import {
 import { DesktopIcon } from "./desktop-icon";
 import { draftPrompt } from "./drafts";
 import { FindBar } from "./find-bar";
+import { maxImageBytes } from "./images";
 import { BrowserSettings } from "./integration-settings";
 import { McpSettings } from "./mcp-settings";
 import {
@@ -129,6 +130,41 @@ function App() {
 		useState<Pick<Task, "id" | "title">>();
 	const [prTaskId, setPrTaskId] = useState<string>();
 	const [modelCatalog, setModelCatalog] = useState<DesktopModelCatalog>();
+	/** Saves pasted screenshots as attachments; returns true when the paste held images. */
+	function pasteImages(event: React.ClipboardEvent<HTMLTextAreaElement>) {
+		const images = Array.from(event.clipboardData.files).filter((file) =>
+			["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
+				file.type,
+			),
+		);
+		if (!images.length) return false;
+		event.preventDefault();
+		for (const image of images)
+			void image
+				.arrayBuffer()
+				.then((buffer) => {
+					if (buffer.byteLength > maxImageBytes)
+						throw new Error(
+							`Pasted images must be ${maxImageBytes / 1024 / 1024} MB or smaller.`,
+						);
+					let binary = "";
+					const bytes = new Uint8Array(buffer);
+					for (let at = 0; at < bytes.length; at += 0x8000)
+						binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+					return window.plinycode.invoke({
+						type: "savePastedImage",
+						mediaType: image.type as "image/png",
+						data: btoa(binary),
+					});
+				})
+				.then((result) => {
+					const files = result.files;
+					if (files?.length)
+						draft.setFiles((current) => [...current, ...files]);
+				})
+				.catch((error) => setError(String(error)));
+		return true;
+	}
 	async function attachFiles() {
 		try {
 			const result = await window.plinycode.invoke({ type: "attachFiles" });
@@ -792,7 +828,8 @@ function App() {
 										compactPaste.onChange(e.target.value);
 									}}
 									onPaste={(e) => {
-										if (compactPaste.onPaste(e)) suggestion.dismiss();
+										if (pasteImages(e)) suggestion.dismiss();
+										else if (compactPaste.onPaste(e)) suggestion.dismiss();
 									}}
 									onCopy={compactPaste.onCopy}
 									onCut={(e) => {

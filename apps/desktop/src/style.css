@@ -1466,6 +1466,19 @@ select {
 		justify-content: center;
 	}
 }
+.composer-files li.image-attachment {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.attachment-thumbnail {
+	width: 44px;
+	height: 44px;
+	object-fit: cover;
+	border-radius: 5px;
+	border: 1px solid #39413e;
+	background: #101516;
+}
 .sidebar-search {
 	display: flex;
 	align-items: center;

@@ -49,6 +49,14 @@ to show and edit the full text. Deleting any part of a placeholder removes the
 whole paste, and copying or cutting a placeholder copies the full text. A paste
 that would take the prompt over 200,000 characters is pasted normally.
 
+## Images
+
+Paste a screenshot into the composer, or attach a PNG, JPEG, GIF or WebP file,
+to show it to the model. A pasted image is saved in the Desktop data folder
+under `attachments` and appears as an attachment with a thumbnail. When you
+send, up to 6 images of 5 MB or smaller go to the model with the message; any
+other image stays attached by path, and the chat says why it was not sent.
+
 ## Rename a conversation
 
 Select the pencil beside a chat in the project sidebar. Enter a name, then
