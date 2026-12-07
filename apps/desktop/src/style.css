@@ -294,7 +294,8 @@ h1 {
 	max-height: 70px;
 	overflow: auto;
 }
-.message a {
+.message a,
+.markdown a {
 	color: #b9d8a4;
 	text-decoration: underline;
 }
@@ -372,10 +373,10 @@ h1 {
 	border-radius: 10px;
 	padding: 14px 18px;
 }
-.message p {
+.markdown p {
 	margin: 6px 0;
 }
-.message table {
+.markdown table {
 	display: block;
 	max-width: 100%;
 	overflow-x: auto;
@@ -383,42 +384,42 @@ h1 {
 	margin: 10px 0;
 	overflow-wrap: normal;
 }
-.message th,
-.message td {
+.markdown th,
+.markdown td {
 	border: 1px solid #3a443e;
 	padding: 5px 10px;
 	text-align: left;
 	vertical-align: top;
 }
-.message th {
+.markdown th {
 	background: #252b29;
 	font-weight: 600;
 }
-.message tr:nth-child(even) td {
+.markdown tr:nth-child(even) td {
 	background: #1a201e;
 }
-.message li.task-list-item {
+.markdown li.task-list-item {
 	list-style: none;
 }
-.message li.task-list-item input {
+.markdown li.task-list-item input {
 	margin: 0 6px 0 -20px;
 }
-.message del {
+.markdown del {
 	color: #8b9c90;
 }
-.message blockquote {
+.markdown blockquote {
 	margin: 8px 0;
 	padding: 2px 0 2px 12px;
 	border-left: 3px solid #4f5f53;
 	color: #b8c2bb;
 }
-.message :not(pre) > code {
+.markdown :not(pre) > code {
 	background: #232a28;
 	border-radius: 4px;
 	padding: 1px 5px;
 	font-size: 0.92em;
 }
-.message hr {
+.markdown hr {
 	border: 0;
 	border-top: 1px solid #3a443e;
 	margin: 14px 0;
@@ -476,7 +477,6 @@ pre {
 	border-inline-start: 2px solid #39413e;
 	max-height: 12rem;
 	overflow-y: auto;
-	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	user-select: text;
 }
@@ -1038,6 +1038,11 @@ pre {
 	cursor: pointer;
 	overflow-wrap: anywhere;
 }
+.subagent-output {
+	max-height: 260px;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
 .subagent-card pre {
 	max-height: 260px;
 	overflow: auto;
@@ -1465,6 +1470,86 @@ select {
 		margin-top: auto;
 		justify-content: center;
 	}
+}
+.code-block {
+	position: relative;
+}
+.code-block pre {
+	white-space: pre;
+	overflow-x: auto;
+	overflow-wrap: normal;
+}
+.code-copy {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	padding: 2px 8px;
+	font-size: 11px;
+	opacity: 0;
+	transition: opacity 0.1s;
+}
+.code-block:hover .code-copy,
+.code-copy:focus-visible {
+	opacity: 1;
+}
+/* Syntax highlighting (highlight.js classes), tuned for the dark theme. */
+.hljs-comment,
+.hljs-quote {
+	color: #7f8c84;
+	font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-section,
+.hljs-doctag {
+	color: #c9a2e8;
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-attribute,
+.hljs-template-tag {
+	color: #b9d8a4;
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable.constant_,
+.hljs-link {
+	color: #e8b77d;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+	color: #8fc3e8;
+}
+.hljs-type,
+.hljs-built_in,
+.hljs-title.class_,
+.hljs-params {
+	color: #e8d58f;
+}
+.hljs-attr,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-property {
+	color: #9fd6d1;
+}
+.hljs-meta,
+.hljs-meta .hljs-keyword {
+	color: #a8b4ab;
+}
+.hljs-deletion {
+	color: #e89a9a;
+}
+.hljs-emphasis {
+	font-style: italic;
+}
+.hljs-strong {
+	font-weight: 600;
 }
 .composer-files li.image-attachment {
 	display: inline-flex;

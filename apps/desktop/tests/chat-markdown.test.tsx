@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMessage } from "../src/chat-message";
+import { ReplyMarkdown } from "../src/reply-markdown";
 
 function render(text: string, role: "user" | "assistant" = "assistant") {
 	return renderToStaticMarkup(
@@ -42,4 +43,38 @@ test("raw HTML in replies is still not rendered, and prompts stay plain text", (
 		"<script>",
 	);
 	expect(render("| a | b |\n| - | - |", "user")).not.toContain("<table>");
+});
+
+test("fenced code is highlighted, gets a Copy button, and copies plain text", async () => {
+	const html = render(
+		"```ts\nconst answer = 42; // ok\n```\n\n```\nplain\n```",
+	);
+	expect(html).toContain('class="code-block"');
+	expect(html).toContain('class="code-copy"');
+	expect(html).toContain('<span class="hljs-keyword">const</span>');
+	expect(html).toContain('<span class="hljs-comment">// ok</span>');
+	// Without a language nothing is guessed.
+	expect(html).toContain("<code>plain\n</code>");
+	const { codeText } = await import("../src/reply-markdown");
+	expect(
+		codeText({
+			type: "element",
+			children: [
+				{ type: "element", children: [{ type: "text", value: "const" }] },
+				{ type: "text", value: " a = 1;\n" },
+			],
+		}),
+	).toBe("const a = 1;\n");
+});
+
+test("thinking and sub-agent text render through the same Markdown", () => {
+	const html = renderToStaticMarkup(
+		<ReplyMarkdown
+			text={"**Plan**\n\n| a | b |\n| - | - |"}
+			invoke={async () => true}
+		/>,
+	);
+	expect(html).toContain('<div class="markdown">');
+	expect(html).toContain("<strong>Plan</strong>");
+	expect(html).toContain("<table>");
 });

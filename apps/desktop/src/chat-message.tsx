@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { AttachedFiles } from "./attached-files";
 import type { Action, Message } from "./contracts";
 import { draftPrompt, splitDraftPrompt } from "./drafts";
-import { webLink } from "./links";
+import { ReplyMarkdown } from "./reply-markdown";
 
 export function ChatMessage({
 	entry,
@@ -124,29 +122,10 @@ export function ChatMessage({
 					<AttachedFiles files={original.files} />
 				</>
 			) : (
-				<Markdown
-					remarkPlugins={[remarkGfm]}
-					components={{
-						a: ({ href, children }) =>
-							webLink(href ?? "") ? (
-								<a
-									href={href}
-									title={href}
-									onClick={(event) => {
-										event.preventDefault();
-										void invoke({ type: "openLink", url: href ?? "" });
-									}}
-								>
-									{children}
-								</a>
-							) : (
-								<span>{children}</span>
-							),
-						img: ({ alt }) => <span>[Image: {alt}]</span>,
-					}}
-				>
-					{entry.text || (busy ? "Working…" : "")}
-				</Markdown>
+				<ReplyMarkdown
+					text={entry.text || (busy ? "Working…" : "")}
+					invoke={invoke}
+				/>
 			)}
 		</article>
 	);

@@ -28,6 +28,11 @@ checkboxes, ~~strikethrough~~ and bare URLs, which become links. Links open in
 your default browser. Raw HTML and images in a reply are not rendered; an image
 shows as its description. Your own messages are shown exactly as you typed them.
 
+Code blocks that name their language (for example ```` ```ts ````) are syntax
+highlighted; blocks without a language are shown as plain text rather than
+guessed. Hover over a code block and choose **Copy** to copy just that code.
+The **Thinking** section and sub-agent output use the same formatting.
+
 ## Notifications
 
 When Desktop is not the active window, it shows a system notification when a
