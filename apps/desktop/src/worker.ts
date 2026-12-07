@@ -35,6 +35,7 @@ import { toolFailure } from "./chat-activity";
 import type { Permissions, RunInput, WorkerEvent } from "./contracts";
 import { restartSeed } from "./history";
 import { guardHostLifetime } from "./host-lifetime";
+import { promptImages } from "./image-files";
 import { loadDesktopContext, selectedAgentPrompt } from "./loaded-context";
 import { connectServers } from "./mcp";
 import { mcpSecretValues } from "./mcp-contracts";
@@ -73,6 +74,13 @@ export function policies(p: Permissions): Record<string, ToolPolicy> {
 	};
 }
 
+/** Attached images go to the model directly; anything that cannot be sent stays a path. */
+async function imagesFor(prompt: string) {
+	const { images, skipped } = await promptImages(prompt);
+	for (const reason of skipped)
+		send({ type: "activity", text: `Image not sent to the model: ${reason}` });
+	return images.length ? images : undefined;
+}
 const send = (event: WorkerEvent) =>
 	process.stdout.write(`${JSON.stringify(event)}\n`);
 let core: ClineCore | undefined,
@@ -510,7 +518,11 @@ async function run(input: RunInput) {
 			},
 		});
 		if (cancelled) throw new Error("Cancelled.");
-		const turn = core.send({ sessionId, prompt: input.prompt });
+		const turn = core.send({
+			sessionId,
+			prompt: input.prompt,
+			userImages: await imagesFor(input.prompt),
+		});
 		acceptSteering = true;
 		send({ type: "ready" });
 		const response = await turn;
@@ -572,8 +584,15 @@ if (import.meta.main) {
 				send({ type: "steering", id: command.id, status: "deferred" });
 			} else {
 				steering.set(command.id, command.prompt);
-				void core
-					.send({ sessionId, prompt: command.prompt, delivery: "steer" })
+				void imagesFor(command.prompt)
+					.then((userImages) =>
+						core?.send({
+							sessionId,
+							prompt: command.prompt,
+							delivery: "steer",
+							userImages,
+						}),
+					)
 					.catch(() => {
 						steering.delete(command.id);
 						send({ type: "steering", id: command.id, status: "deferred" });

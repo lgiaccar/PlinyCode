@@ -23,6 +23,7 @@ import type { DesktopUpdate } from "./desktop-update";
 import { DraftStore } from "./draft-store";
 import { EmbeddedBrowser } from "./embedded-browser";
 import type { EmbeddedBrowserState } from "./embedded-browser-contracts";
+import { imageDataUrl, savePastedImage } from "./image-files";
 import { Integrations } from "./integrations";
 import { webLink } from "./links";
 import { TaskManager } from "./manager";
@@ -224,6 +225,7 @@ else {
 				let models: string[] | undefined, mcpTools: string[] | undefined;
 				let modelCatalog: DesktopModelCatalog | undefined;
 				let files: string[] | undefined;
+				let imagePreview: string | undefined;
 				let context: DesktopContext | undefined;
 				let memory: DesktopMemory | undefined;
 				let embeddedBrowser: EmbeddedBrowserState | undefined;
@@ -412,6 +414,16 @@ else {
 						await shell.openExternal(url);
 						break;
 					}
+					case "savePastedImage":
+						files = [
+							await savePastedImage(directory, action.mediaType, action.data),
+						];
+						break;
+					case "imagePreview":
+						imagePreview = await imageDataUrl(action.path).catch(
+							() => undefined,
+						);
+						break;
 					case "attachFiles":
 						files = (
 							await dialog.showOpenDialog(window, {
@@ -629,6 +641,7 @@ else {
 					modelCatalog,
 					mcpTools,
 					files,
+					imagePreview,
 					browser,
 					embeddedBrowser,
 					prPreview,
