@@ -10,14 +10,16 @@ import {
 	dialog,
 	ipcMain,
 	Menu,
+	Notification,
 	net,
 	safeStorage,
 	shell,
 } from "electron";
+import { AttentionTracker } from "./attention";
 import type { BrowserStatus } from "./browser-contracts";
 import { taskChanges, taskFilePreview } from "./change-review";
 import type { DesktopContext } from "./context-contracts";
-import { actionSchema, active } from "./contracts";
+import { actionSchema, active, type State } from "./contracts";
 import { conversationMarkdown } from "./conversation-markdown";
 import type { DesktopUpdate } from "./desktop-update";
 import { DraftStore } from "./draft-store";
@@ -50,6 +52,38 @@ const nextPrompt = new DesktopNextPrompt((config) =>
 );
 let updater: DesktopUpdate | undefined;
 
+const attention = new AttentionTracker();
+/** Notifies about finished tasks and questions while Desktop is not in front, and keeps the badge current. */
+function showAttention(state: State) {
+	if (!window || window.isDestroyed()) return;
+	const events = attention.update(state.tasks);
+	const focused = window.isFocused();
+	if (focused) attention.acknowledge();
+	else if (state.settings.notifyTasks !== false && Notification.isSupported())
+		for (const event of events) {
+			const notification = new Notification({
+				title: event.title,
+				body: event.body,
+				silent: event.kind === "completed",
+			});
+			notification.on("click", () => {
+				if (!window || window.isDestroyed()) return;
+				if (window.isMinimized()) window.restore();
+				window.show();
+				window.focus();
+				window.webContents.send("plinycode:selectTask", event.taskId);
+			});
+			notification.show();
+		}
+	updateBadge(state, focused);
+}
+function updateBadge(state: State, focused = window?.isFocused() ?? false) {
+	if (!window || window.isDestroyed()) return;
+	const count = state.settings.notifyTasks === false ? 0 : attention.count();
+	app.setBadgeCount(count);
+	window.setTitle(count ? `(${count}) PlinyCode Desktop` : "PlinyCode Desktop");
+	window.flashFrame(count > 0 && !focused);
+}
 let window: BrowserWindow | undefined,
 	manager: TaskManager | undefined,
 	integrations: Integrations | undefined,
@@ -108,6 +142,7 @@ else {
 				() => {
 					if (window && !window.isDestroyed())
 						window.webContents.send("plinycode:state", store.state);
+					showAttention(store.state);
 				},
 				getPlinyApiKey,
 				servers,
@@ -156,6 +191,13 @@ else {
 					ipcMain.on("plinycode:draftsFlushed", received);
 					window.webContents.send("plinycode:flushDrafts");
 				});
+			window.on("focus", () => {
+				attention.acknowledge();
+				updateBadge(store.state, true);
+			});
+			window.webContents.once("did-finish-load", () =>
+				showAttention(store.state),
+			);
 			window.on("close", (event) => {
 				if (!exiting) {
 					event.preventDefault();

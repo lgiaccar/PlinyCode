@@ -18,6 +18,17 @@ highlighted; blocks without a language are shown as plain text rather than
 guessed. Hover over a code block and choose **Copy** to copy just that code.
 The **Thinking** section and sub-agent output use the same formatting.
 
+## Notifications
+
+When Desktop is not the active window, it shows a system notification when a
+chat finishes, fails, or asks a question or permission. Click the notification
+to open that chat. The window title and taskbar show how many chats need you,
+for example `(2) PlinyCode Desktop`; on Windows the taskbar button also flashes.
+Finished chats stop counting once you return to Desktop; questions count until
+you answer them. Chats that were already finished when Desktop started do not
+notify. Turn this off in Settings with **Notify me when a task finishes, fails
+or needs an answer**.
+
 ## Long pastes
 
 When you paste a long block of text into the composer (2,000 characters, 300
