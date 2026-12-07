@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { TaskManager } from "../src/manager";
@@ -12,10 +13,21 @@ async function until(check: () => boolean | Promise<boolean>) {
 		await new Promise((accept) => setTimeout(accept, 40));
 	}
 }
+/**
+ * Whether the process still runs. A killed process whose parent has exited is
+ * reparented to PID 1 and stays a zombie until PID 1 reaps it; container init
+ * processes often never do, so on Linux a zombie counts as gone.
+ */
 function alive(pid: number) {
 	try {
 		process.kill(pid, 0);
-		return true;
+	} catch {
+		return false;
+	}
+	if (process.platform !== "linux") return true;
+	try {
+		const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+		return stat.slice(stat.lastIndexOf(")") + 2)[0] !== "Z";
 	} catch {
 		return false;
 	}
