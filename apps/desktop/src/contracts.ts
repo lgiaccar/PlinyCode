@@ -290,6 +290,16 @@ export const actionSchema = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("models") }),
 	z.object({ type: z.literal("attachFiles") }),
 	z.object({
+		type: z.literal("savePastedImage"),
+		mediaType: z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]),
+		// Base64 of at most 5 MB of image data.
+		data: z.string().min(1).max(7_000_000),
+	}),
+	z.object({
+		type: z.literal("imagePreview"),
+		path: z.string().min(1).max(32768),
+	}),
+	z.object({
 		type: z.literal("stopCommand"),
 		id: z.string().uuid(),
 		commandId: z.string().uuid(),
@@ -409,6 +419,8 @@ export interface DesktopApi {
 		modelCatalog?: DesktopModelCatalog;
 		mcpTools?: string[];
 		files?: string[];
+		/** A data URL for an attached image, when it can be shown. */
+		imagePreview?: string;
 		browser?: BrowserStatus;
 		embeddedBrowser?: EmbeddedBrowserState;
 		prPreview?: PrPreview;
