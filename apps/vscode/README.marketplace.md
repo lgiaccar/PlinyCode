@@ -29,9 +29,9 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 ## Desktop preview
 
-The compact composer keeps the edit destination, model, and permissions in view. Use **Needs your input** to jump to a waiting chat, or **Review diff** to inspect changes file by file.
+Paste screenshots for the model to see, search every chat with Ctrl+K, and get a notification when a background chat finishes or needs you. Code blocks are highlighted and have a Copy button.
 
-[PlinyCode Desktop 0.1.21](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.21) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.21/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.22](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.22) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.22/docs/desktop-install.md)
 
 ## Features
 
