@@ -26,6 +26,7 @@ import {
 import { git, isGit, overlaps, prepareWorktree } from "./git";
 import { historyBefore } from "./history";
 import { type ConnectedMcpServer, mcpSecretValues } from "./mcp-contracts";
+import { stopTree } from "./process-tree";
 import {
 	canChooseWorktree,
 	projectFolders,
@@ -33,38 +34,9 @@ import {
 	taskFolders,
 } from "./project-folders";
 import type { DesktopStore } from "./store";
+import { message, TaskTranscript } from "./task-transcript";
+import { runProbe } from "./worker-probe";
 
-export function stopTree(child: ChildProcessWithoutNullStreams): Promise<void> {
-	return new Promise((accept) => {
-		if (!child.pid || child.exitCode !== null || child.signalCode !== null)
-			return accept();
-		if (process.platform === "win32") {
-			const kill = spawn(
-				"taskkill.exe",
-				["/PID", String(child.pid), "/T", "/F"],
-				{ windowsHide: true, stdio: "ignore" },
-			);
-			kill.once("error", () => {
-				child.kill();
-				accept();
-			});
-			kill.once("close", () => accept());
-		} else {
-			try {
-				process.kill(-child.pid, "SIGKILL");
-			} catch {
-				child.kill("SIGKILL");
-			}
-			accept();
-		}
-	});
-}
-const message = (role: Message["role"], text: string): Message => ({
-	id: randomUUID(),
-	role,
-	text,
-	at: Date.now(),
-});
 type Running = {
 	ready?: boolean;
 	controller: AbortController;
@@ -196,56 +168,20 @@ export class TaskManager {
 		);
 		return result.tools;
 	}
-	private async probe<T extends { tools?: string[]; context?: DesktopContext }>(
+	private probe<T extends { tools?: string[]; context?: DesktopContext }>(
 		input: object,
 		timeout: number,
 		label: string,
 	): Promise<T> {
-		if (this.closing) throw new Error("PlinyCode is closing.");
-		const child = spawn(
+		if (this.closing) return Promise.reject(new Error("PlinyCode is closing."));
+		return runProbe<T>(
 			this.runtime,
-			["--use-system-ca", join(dirname(this.worker), "probe.js")],
-			{
-				windowsHide: true,
-				detached: process.platform !== "win32",
-				stdio: ["pipe", "pipe", "pipe"],
-			},
+			this.worker,
+			this.probes,
+			input,
+			timeout,
+			label,
 		);
-		this.probes.add(child);
-		const lines = createInterface({ input: child.stdout });
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		try {
-			return await new Promise<T>((accept, reject) => {
-				timer = setTimeout(
-					() => reject(new Error(`${label} timed out.`)),
-					timeout,
-				);
-				child.once("error", () =>
-					reject(new Error(`${label} could not start.`)),
-				);
-				child.once("close", () =>
-					reject(new Error(`${label} stopped before completing.`)),
-				);
-				child.stdin.on("error", () => {});
-				child.stderr.resume();
-				lines.on("line", (line) => {
-					let result: T & { error?: string };
-					try {
-						result = JSON.parse(line);
-					} catch {
-						return;
-					}
-					if (result.error) reject(new Error(result.error));
-					else if (result.tools || result.context) accept(result);
-				});
-				child.stdin.write(`${JSON.stringify(input)}\n`);
-			});
-		} finally {
-			if (timer) clearTimeout(timer);
-			await stopTree(child);
-			lines.close();
-			this.probes.delete(child);
-		}
 	}
 	changed() {
 		this.store.save();
@@ -783,9 +719,7 @@ export class TaskManager {
 			let stderr = "",
 				done = false;
 			let completedStatus: "completed" | "failed" = "failed";
-			let response: Message | undefined;
-			let thinking: Message | undefined;
-			let steered = false;
+			const transcript = new TaskTranscript(task, redact);
 			child.stderr.on("data", (chunk) => {
 				stderr = (stderr + chunk.toString()).slice(-4000);
 			});
@@ -806,19 +740,7 @@ export class TaskManager {
 						(item) => item.id === event.id,
 					);
 					if (entry && event.status === "received") {
-						steered = true;
-						task.pendingMessages = task.pendingMessages?.filter(
-							(item) => item.id !== entry.id,
-						);
-						task.messages.push({
-							...message("user", redact(entry.text)),
-							id: entry.id,
-						});
-						task.messages.push(
-							message("activity", "Steering received by the agent."),
-						);
-						response = undefined;
-						thinking = undefined;
+						transcript.steeringReceived(entry);
 						this.changed();
 						this.deliverSteering(task);
 					} else if (entry) {
@@ -873,81 +795,15 @@ export class TaskManager {
 						}
 					})();
 				}
-				if (event.type === "text") {
-					if (event.start || !response) {
-						response = message("assistant", "");
-						task.messages.push(response);
-					}
-					response.text += event.text;
-					this.streamed();
-				}
-				if (event.type === "thinking") {
-					if (event.start || !thinking) {
-						thinking = message("thinking", "");
-						task.messages.push(thinking);
-					}
-					thinking.text += event.text;
-					this.streamed();
-				}
-				if (event.type === "context") {
-					task.loadedContext = JSON.parse(
-						redact(JSON.stringify(event.context)),
-					);
-					this.changed();
-				}
-				if (event.type === "subagent") {
-					task.subagents ??= [];
-					const agents = task.subagents;
-					let agent = agents.find((item) => item.id === event.id);
-					if (!agent) {
-						agent = { id: event.id, status: "running", text: "" };
-						agents.push(agent);
-					}
-					if (event.status) agent.status = event.status;
-					if (event.text !== undefined)
-						agent.text = redact(
-							event.replace ? event.text : agent.text + event.text,
-						).slice(-100_000);
-					if (event.tool) agent.tool = redact(event.tool);
-					if (event.inputTokens !== undefined)
-						agent.inputTokens = event.inputTokens;
-					if (event.outputTokens !== undefined)
-						agent.outputTokens = event.outputTokens;
-					this.streamed();
-				}
-				if (event.type === "activity") {
-					task.messages.push({
-						...message("activity", redact(event.text)),
-						activityKind: event.activityKind,
-					});
-					this.streamed();
-				}
-				if (event.type === "input" && !run.controller.signal.aborted) {
-					task.input = {
-						id: event.id,
-						kind: event.kind,
-						text: redact(event.text),
-						choices:
-							event.kind === "question"
-								? event.choices?.map(redact)
-								: undefined,
-					};
-					task.status = "needs_input";
-					this.changed();
-				}
 				if (event.type === "done") {
 					done = true;
 					run.ready = false;
-					if (event.text && !steered) {
-						if (response) response.text = redact(event.text);
-						else task.messages.push(message("assistant", redact(event.text)));
-					}
 					completedStatus = event.status;
-					task.error = event.error ? redact(event.error) : undefined;
-					delete task.input;
-					this.changed();
-					void stopTree(child);
 				}
+				const update = transcript.apply(event, run.controller.signal.aborted);
+				if (update === "changed") this.changed();
+				else if (update === "streamed") this.streamed();
+				if (event.type === "done") void stopTree(child);
 			});
 			child.stdin.on("error", () => {});
 			const finished = new Promise<void>((accept, reject) => {
