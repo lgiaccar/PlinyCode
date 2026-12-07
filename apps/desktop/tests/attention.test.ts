@@ -12,14 +12,17 @@ test("tasks already finished at startup do not notify; later transitions do, onc
 		tracker.update([task("a", "completed"), task("b", "running")]),
 	).toEqual([]);
 	expect(tracker.count()).toBe(0);
-	const events = tracker.update([task("a", "completed"), task("b", "completed")]);
+	const events = tracker.update([
+		task("a", "completed"),
+		task("b", "completed"),
+	]);
 	expect(events).toEqual([
 		{ taskId: "b", kind: "completed", title: "Task finished", body: "Chat b" },
 	]);
 	// Repeated broadcasts of the same state stay quiet.
-	expect(tracker.update([task("a", "completed"), task("b", "completed")])).toEqual(
-		[],
-	);
+	expect(
+		tracker.update([task("a", "completed"), task("b", "completed")]),
+	).toEqual([]);
 	expect(tracker.count()).toBe(1);
 	tracker.acknowledge();
 	expect(tracker.count()).toBe(0);
