@@ -1,13 +1,16 @@
 import type { NextPromptResult } from "@plinycode/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { AppSettingsDialog } from "./app-settings-dialog";
 import { AttachedFiles } from "./attached-files";
 import { BrowserPane, useBrowserPane } from "./browser-pane";
 import { ChangeReviewDialog } from "./change-review-dialog";
-import { activitySummary, groupChatActivity } from "./chat-activity";
-import { ChatMessage } from "./chat-message";
+import { ChatHeader } from "./chat-header";
 import { adjacentChat } from "./chat-search";
 import { ChatSidebar } from "./chat-sidebar";
+import { ChatTranscript } from "./chat-transcript";
+import { CommandPanel } from "./command-panel";
+import { ComposerDestination } from "./composer-destination";
 import { ContextControls } from "./context-controls";
 import {
 	type Action,
@@ -15,7 +18,6 @@ import {
 	completedAnswerId,
 	freshState,
 	maxPromptLength,
-	type Permissions,
 	type Project,
 	type Settings,
 	type State,
@@ -24,97 +26,25 @@ import {
 import { DesktopIcon } from "./desktop-icon";
 import { draftPrompt } from "./drafts";
 import { FindBar } from "./find-bar";
-import { maxImageBytes } from "./images";
-import { BrowserSettings } from "./integration-settings";
-import { McpSettings } from "./mcp-settings";
 import {
 	MemoryDialog,
 	type MemoryRequest,
 	parseMemoryCommand,
 } from "./memory-dialog";
-import { PendingInput } from "./pending-input";
+import { pasteImages } from "./paste-images";
+import { PendingMessages } from "./pending-messages";
+import { PermissionsEditor, permissionSummary } from "./permissions-editor";
 import { PrDialog } from "./pr-dialog";
 import { ProjectDialog } from "./project-dialog";
-import {
-	canChooseWorktree,
-	memoryFolder,
-	taskFolders,
-} from "./project-folders";
+import { memoryFolder } from "./project-folders";
 import { RenameChatDialog } from "./rename-chat-dialog";
-import { ReplyMarkdown } from "./reply-markdown";
 import type { DesktopModelCatalog } from "./router-contracts";
-import { ModelPicker, RouterSettings } from "./router-settings";
+import { ModelPicker } from "./router-settings";
 import { useChatScroll } from "./use-chat-scroll";
 import { useCompactPaste } from "./use-compact-paste";
 import { useNextPrompt } from "./use-next-prompt";
 import { usePromptDraft } from "./use-prompt-draft";
 
-const labels: Record<keyof Permissions, string> = {
-	read: "Read files",
-	edit: "Edit files",
-	commands: "Run commands",
-	web: "Web access",
-	mcp: "MCP tools",
-	subagents: "Delegate",
-};
-function permissionSummary(permissions: Permissions) {
-	const categories = {
-		read: "reads",
-		edit: "edits",
-		commands: "commands",
-		web: "web access",
-		mcp: "MCP tools",
-		subagents: "delegation",
-	} satisfies Record<keyof Permissions, string>;
-	const enabled = (Object.keys(categories) as (keyof Permissions)[])
-		.filter((key) => permissions[key])
-		.map((key) => categories[key]);
-	if (enabled.length === Object.keys(categories).length)
-		return "Full Automatic";
-	if (enabled.length === 0) return "Ask every time";
-	if (enabled.length <= 2) return `Auto-allow ${enabled.join(" and ")}`;
-	return `Auto-allow ${enabled.length} categories`;
-}
-function PermissionsEditor({
-	value,
-	disabled = false,
-	onChange,
-}: {
-	value: Permissions;
-	disabled?: boolean;
-	onChange: (p: Permissions) => void;
-}) {
-	return (
-		<div className="permissions">
-			<label className="full-auto">
-				<input
-					type="checkbox"
-					disabled={disabled}
-					checked={Object.values(value).every(Boolean)}
-					onChange={(e) =>
-						onChange(
-							Object.fromEntries(
-								Object.keys(value).map((key) => [key, e.target.checked]),
-							) as Permissions,
-						)
-					}
-				/>{" "}
-				Full Automatic
-			</label>
-			{Object.entries(labels).map(([key, label]) => (
-				<label key={key}>
-					<input
-						type="checkbox"
-						disabled={disabled}
-						checked={value[key as keyof Permissions]}
-						onChange={(e) => onChange({ ...value, [key]: e.target.checked })}
-					/>
-					{label}
-				</label>
-			))}
-		</div>
-	);
-}
 function App() {
 	const browser = useBrowserPane();
 	const [contextDialogOpen, setContextDialogOpen] = useState(false);
@@ -131,41 +61,6 @@ function App() {
 		useState<Pick<Task, "id" | "title">>();
 	const [prTaskId, setPrTaskId] = useState<string>();
 	const [modelCatalog, setModelCatalog] = useState<DesktopModelCatalog>();
-	/** Saves pasted screenshots as attachments; returns true when the paste held images. */
-	function pasteImages(event: React.ClipboardEvent<HTMLTextAreaElement>) {
-		const images = Array.from(event.clipboardData.files).filter((file) =>
-			["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
-				file.type,
-			),
-		);
-		if (!images.length) return false;
-		event.preventDefault();
-		for (const image of images)
-			void image
-				.arrayBuffer()
-				.then((buffer) => {
-					if (buffer.byteLength > maxImageBytes)
-						throw new Error(
-							`Pasted images must be ${maxImageBytes / 1024 / 1024} MB or smaller.`,
-						);
-					let binary = "";
-					const bytes = new Uint8Array(buffer);
-					for (let at = 0; at < bytes.length; at += 0x8000)
-						binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-					return window.plinycode.invoke({
-						type: "savePastedImage",
-						mediaType: image.type as "image/png",
-						data: btoa(binary),
-					});
-				})
-				.then((result) => {
-					const files = result.files;
-					if (files?.length)
-						draft.setFiles((current) => [...current, ...files]);
-				})
-				.catch((error) => setError(String(error)));
-		return true;
-	}
 	async function attachFiles() {
 		try {
 			const result = await window.plinycode.invoke({ type: "attachFiles" });
@@ -181,7 +76,6 @@ function App() {
 		[settings, setSettings] = useState<Settings>(),
 		[projectSettings, setProjectSettings] = useState<Project | "new">(),
 		[reviewTaskId, setReviewTaskId] = useState<string>(),
-		[apiKey, setApiKey] = useState(""),
 		[credential, setCredential] = useState(false),
 		[cached, setCached] = useState(false);
 	const draft = usePromptDraft(selected);
@@ -440,85 +334,14 @@ function App() {
 			<main>
 				{task ? (
 					<>
-						<header>
-							<div>
-								<div className="eyebrow">
-									{project?.name} /{" "}
-									{task.worktree
-										? "ISOLATED WORKTREE"
-										: (task.folders?.length ?? 1) > 1
-											? `${task.folders?.length} PROJECT FOLDERS`
-											: "PROJECT FOLDER"}
-								</div>
-								<h1>{task.title}</h1>
-								{!task.worktree && (task.folders?.length ?? 0) > 1 && (
-									<small>Edits apply directly to these project folders.</small>
-								)}
-							</div>
-							<div className="header-actions">
-								<span className={`badge ${task.status}`}>
-									{task.status.replaceAll("_", " ")}
-								</span>
-								{project && taskFolders(task, project).length > 1 ? (
-									<select
-										aria-label="Open project folder"
-										value=""
-										onChange={(event) => {
-											if (event.target.value)
-												void invoke({
-													type: "openFolder",
-													id: task.id,
-													folder: event.target.value,
-												});
-										}}
-									>
-										<option value="">Open folder...</option>
-										{taskFolders(task, project).map((folder) => (
-											<option key={folder} value={folder}>
-												{folder}
-											</option>
-										))}
-									</select>
-								) : (
-									<button
-										type="button"
-										onClick={() => invoke({ type: "openFolder", id: task.id })}
-									>
-										Open folder ↗
-									</button>
-								)}
-								<button type="button" onClick={() => setReviewTaskId(task.id)}>
-									Review diff
-								</button>
-								<button
-									type="button"
-									disabled={!task.messages.length}
-									onClick={() =>
-										invoke({ type: "exportMarkdown", id: task.id })
-									}
-								>
-									Export Markdown
-								</button>
-								{task.worktree && (
-									<button
-										type="button"
-										disabled={busy}
-										onClick={() => setPrTaskId(task.id)}
-									>
-										Create PR
-									</button>
-								)}
-							</div>
-						</header>
-						{task.branch && (
-							<div className="branch">
-								<strong className="branch-name">
-									<DesktopIcon name="branch" />
-									{task.branch}
-								</strong>
-								<span title={task.cwd}>{task.cwd}</span>
-							</div>
-						)}
+						<ChatHeader
+							task={task}
+							project={project}
+							busy={!!busy}
+							invoke={invoke}
+							onReview={() => setReviewTaskId(task.id)}
+							onCreatePr={() => setPrTaskId(task.id)}
+						/>
 						{finding && (
 							<FindBar
 								container={scroll.container}
@@ -532,125 +355,15 @@ function App() {
 							onScroll={scroll.onScroll}
 						>
 							<div ref={scroll.content}>
-								{task.messages.length === 0 && (
-									<div className="welcome">
-										<span className="spark">✳</span>
-										<h2>What are we building?</h2>
-										<p>
-											Ask PlinyCode to explore this project, implement a change,
-											<br />
-											or investigate a failing test.
-										</p>
-										<div className="suggestions">
-											{[
-												"Explain the project structure",
-												"Find and fix a failing test",
-												"Review recent changes",
-											].map((text) => (
-												<button
-													type="button"
-													key={text}
-													onClick={() => setPrompt(text)}
-												>
-													{text} ↗
-												</button>
-											))}
-										</div>
-										<p className="quiet">
-											{task.worktree
-												? project?.worktreeSource === "local"
-													? "A separate worktree starts from a local branch commit. Uncommitted changes stay in the original folder."
-													: "A fresh remote branch is fetched when the first task starts."
-												: "Edits apply directly to the project folders. Chats sharing a folder run one at a time."}
-										</p>
-									</div>
-								)}
-								{groupChatActivity(
-									task.messages,
-									state.settings.alwaysHideThinking,
-								).map((entry) =>
-									"entries" in entry ? (
-										<details
-											className="activity-group"
-											key={entry.entries[0].id}
-										>
-											<summary>
-												Activity · {activitySummary(entry.counts)}
-											</summary>
-											<ul>
-												{entry.entries.map((item) => (
-													<li key={item.id}>{item.text}</li>
-												))}
-											</ul>
-										</details>
-									) : entry.role === "activity" ? (
-										<div
-											className={
-												entry.activityKind === "error"
-													? "task-error"
-													: "activity"
-											}
-											key={entry.id}
-										>
-											{entry.text}
-										</div>
-									) : entry.role === "thinking" ? (
-										<details className="thinking" key={entry.id}>
-											<summary>Thinking</summary>
-											<div>
-												<ReplyMarkdown text={entry.text} invoke={invoke} />
-											</div>
-										</details>
-									) : (
-										<ChatMessage
-											key={entry.id}
-											entry={entry}
-											taskId={task.id}
-											busy={
-												!!busy ||
-												(state.commands ?? []).some(
-													(command) =>
-														command.taskId === task.id &&
-														command.status === "running",
-												)
-											}
-											invoke={invoke}
-										/>
-									),
-								)}
-								{task.error && <div className="task-error">{task.error}</div>}
-								{task.input && (
-									<PendingInput
-										key={task.input.id}
-										input={task.input}
-										card={inputCard}
-										onReply={(value) =>
-											invoke({
-												type: "reply",
-												id: task.id,
-												inputId: task.input!.id,
-												value,
-											})
-										}
-									/>
-								)}
-								{(task.subagents ?? []).map((agent) => (
-									<details className="subagent-card" key={agent.id}>
-										<summary>
-											Sub-agent · {agent.status} · {agent.id}
-										</summary>
-										{agent.tool && <p>Latest tool: {agent.tool}</p>}
-										<div className="subagent-output">
-											<ReplyMarkdown text={agent.text} invoke={invoke} />
-										</div>
-										{agent.inputTokens !== undefined && (
-											<small>
-												Tokens: {agent.inputTokens} input /{" "}
-												{agent.outputTokens ?? 0} output
-											</small>
-										)}
-									</details>
-								))}
+								<ChatTranscript
+									task={task}
+									project={project}
+									state={state}
+									busy={!!busy}
+									invoke={invoke}
+									inputCard={inputCard}
+									setPrompt={setPrompt}
+								/>
 							</div>
 						</div>
 						{scroll.away && (
@@ -662,81 +375,16 @@ function App() {
 								Jump to latest
 							</button>
 						)}
-						<div className="command-panel">
-							{(state.commands ?? [])
-								.filter((command) => command.taskId === task.id)
-								.map((command) => (
-									<details key={command.id}>
-										<summary>
-											Command · {command.status} ·{" "}
-											{command.command.slice(0, 90)}
-										</summary>
-										<pre>{command.output || "Waiting for output…"}</pre>
-										{command.status === "running" && (
-											<button
-												type="button"
-												onClick={() =>
-													invoke({
-														type: "stopCommand",
-														id: task.id,
-														commandId: command.id,
-													})
-												}
-											>
-												Stop command
-											</button>
-										)}
-										<small>Most recent output (up to 100,000 characters)</small>
-									</details>
-								))}
-						</div>
+						<CommandPanel state={state} task={task} invoke={invoke} />
 						<div className="composer-area">
-							<div className="pending-messages">
-								{(task.pendingMessages ?? []).map((entry) => (
-									<div className="pending-message" key={entry.id}>
-										<strong>
-											{entry.status === "held"
-												? "Not resent — review before sending"
-												: entry.status === "sending"
-													? "Waiting for agent boundary"
-													: entry.delivery === "steer"
-														? "Steering queued"
-														: "Follow-up queued"}
-										</strong>
-										<pre>{entry.text}</pre>
-										{entry.status !== "sending" && (
-											<>
-												<button
-													type="button"
-													disabled={
-														!!prompt ||
-														!!draft.files.length ||
-														!draft.ready ||
-														sending
-													}
-													onClick={() =>
-														void movePendingToDraft(entry.id, entry.text)
-													}
-												>
-													Move to draft
-												</button>
-												<button
-													type="button"
-													onClick={() =>
-														invoke({
-															type: "removePending",
-															id: task.id,
-															messageId: entry.id,
-														})
-													}
-												>
-													Remove
-												</button>
-											</>
-										)}
-									</div>
-								))}
-							</div>
+							<PendingMessages
+								task={task}
+								moveDisabled={
+									!!prompt || !!draft.files.length || !draft.ready || sending
+								}
+								movePendingToDraft={movePendingToDraft}
+								invoke={invoke}
+							/>
 							<form
 								className="composer"
 								onSubmit={(event) => {
@@ -745,54 +393,16 @@ function App() {
 								}}
 							>
 								{project && (
-									<div className="composer-destination">
-										<span title={taskFolders(task, project).join("\n")}>
-											{task.worktree
-												? "Isolated worktree"
-												: taskFolders(task, project).length > 1
-													? "Project folders"
-													: "Project folder"}
-											{" · "}
-											{task.branch ?? project.name}
-										</span>
-										{canChooseWorktree(task, project) && (
-											<label>
-												<input
-													type="checkbox"
-													checked={
-														pendingWorktree?.id === task.id
-															? pendingWorktree.checked
-															: task.worktree
-													}
-													disabled={sending || !!pendingWorktree}
-													onChange={async (event) => {
-														const checked = event.target.checked;
-														setPendingWorktree({ id: task.id, checked });
-														setCached(false);
-														await invoke({
-															type: "setWorktree",
-															id: task.id,
-															worktree: checked,
-														});
-														setPendingWorktree(undefined);
-													}}
-												/>{" "}
-												Run in worktree
-											</label>
-										)}
-										{task.worktree &&
-											project?.worktreeSource !== "local" &&
-											!task.cwd && (
-												<label>
-													<input
-														type="checkbox"
-														checked={cached}
-														onChange={(e) => setCached(e.target.checked)}
-													/>{" "}
-													Explicitly use last fetched revision
-												</label>
-											)}
-									</div>
+									<ComposerDestination
+										task={task}
+										project={project}
+										pendingWorktree={pendingWorktree}
+										setPendingWorktree={setPendingWorktree}
+										sending={sending}
+										cached={cached}
+										setCached={setCached}
+										invoke={invoke}
+									/>
 								)}
 								<AttachedFiles
 									files={draft.files}
@@ -833,7 +443,15 @@ function App() {
 										compactPaste.onChange(e.target.value);
 									}}
 									onPaste={(e) => {
-										if (pasteImages(e)) suggestion.dismiss();
+										if (
+											pasteImages(
+												e,
+												(files) =>
+													draft.setFiles((current) => [...current, ...files]),
+												(error) => setError(String(error)),
+											)
+										)
+											suggestion.dismiss();
 										else if (compactPaste.onPaste(e)) suggestion.dismiss();
 									}}
 									onCopy={compactPaste.onCopy}
@@ -1149,202 +767,18 @@ function App() {
 				/>
 			)}
 			{settings && (
-				<div className="modal-backdrop">
-					<section className="modal">
-						<h2>App settings</h2>
-						<section className="memory-settings" aria-label="Memory">
-							<h3>Memory</h3>
-							<label>
-								<input
-									type="checkbox"
-									checked={settings.memoryEnabled}
-									onChange={(event) =>
-										setSettings({
-											...settings,
-											memoryEnabled: event.target.checked,
-										})
-									}
-								/>
-								Use memory in Desktop chats
-							</label>
-							<p>
-								Desktop and VS Code share saved memories on this computer. Use
-								/remember to save an entry and /forget to find one to remove.
-							</p>
-							<button
-								type="button"
-								onClick={() =>
-									setMemoryPanel({
-										request: { kind: "manage" },
-										taskId: selected,
-									})
-								}
-							>
-								Manage memories
-							</button>
-						</section>
-						<label>
-							<input
-								type="checkbox"
-								checked={settings.alwaysHideThinking}
-								onChange={(event) =>
-									setSettings({
-										...settings,
-										alwaysHideThinking: event.target.checked,
-									})
-								}
-							/>{" "}
-							Always hide thinking
-						</label>
-						<label>
-							<input
-								type="checkbox"
-								checked={settings.autoCheckUpdates}
-								onChange={(event) =>
-									setSettings({
-										...settings,
-										autoCheckUpdates: event.target.checked,
-									})
-								}
-							/>{" "}
-							Check for Desktop updates automatically
-						</label>
-						<label>
-							<input
-								type="checkbox"
-								checked={settings.notifyTasks}
-								onChange={(event) =>
-									setSettings({
-										...settings,
-										notifyTasks: event.target.checked,
-									})
-								}
-							/>{" "}
-							Notify me when a task finishes, fails or needs an answer
-						</label>
-						<p>
-							Updates download and install only when you choose. DEB updates may
-							request your administrator password.
-						</p>
-						<p>
-							New tasks inherit these defaults. Existing tasks keep their own
-							permissions.
-						</p>
-						<PermissionsEditor
-							value={settings.permissions}
-							onChange={(permissions) =>
-								setSettings({ ...settings, permissions })
-							}
-						/>
-						<ModelPicker
-							label="Default model"
-							catalog={modelCatalog}
-							value={settings.model}
-							onChange={(model) => setSettings({ ...settings, model })}
-						/>
-						{modelCatalog && (
-							<RouterSettings
-								catalog={modelCatalog}
-								orders={settings.routerOrders ?? {}}
-								onChange={(routerOrders) =>
-									setSettings({ ...settings, routerOrders })
-								}
-							/>
-						)}
-						<div className="row">
-							<label>
-								Sub-agent concurrency
-								<input
-									type="number"
-									min="1"
-									max="6"
-									value={settings.subagents.maxConcurrent}
-									onChange={(e) =>
-										setSettings({
-											...settings,
-											subagents: {
-												...settings.subagents,
-												maxConcurrent: Number(e.target.value),
-											},
-										})
-									}
-								/>
-							</label>
-							<label>
-								Delegation depth
-								<input
-									type="number"
-									min="1"
-									max="2"
-									value={settings.subagents.maxDepth}
-									onChange={(e) =>
-										setSettings({
-											...settings,
-											subagents: {
-												...settings.subagents,
-												maxDepth: Number(e.target.value),
-											},
-										})
-									}
-								/>
-							</label>
-						</div>
-						<McpSettings state={state} onState={setState} />
-						<BrowserSettings />
-						<h3>Pliny credentials</h3>
-						<p>
-							{credential
-								? "A Pliny credential is available."
-								: "Add your Pliny API key to start tasks."}{" "}
-							Secure storage is shared with the CLI. Environment credentials
-							take precedence.
-						</p>
-						<div className="row">
-							<input
-								type="password"
-								aria-label="Pliny API key"
-								autoComplete="off"
-								value={apiKey}
-								onChange={(e) => setApiKey(e.target.value)}
-							/>
-							<button
-								type="button"
-								disabled={!apiKey.trim()}
-								onClick={async () => {
-									if (await invoke({ type: "saveKey", key: apiKey }))
-										setApiKey("");
-								}}
-							>
-								Save key
-							</button>
-						</div>
-						<p className="quiet">
-							Desktop preview: browser connection, MCP setup and PR controls are
-							tracked in the implementation plan.
-						</p>
-						<div className="modal-actions">
-							<button
-								type="button"
-								onClick={() => {
-									setSettings(undefined);
-									setApiKey("");
-								}}
-							>
-								Cancel
-							</button>
-							<button
-								type="button"
-								className="send"
-								onClick={async () => {
-									if (await invoke({ type: "settings", settings }))
-										setSettings(undefined);
-								}}
-							>
-								Save defaults
-							</button>
-						</div>
-					</section>
-				</div>
+				<AppSettingsDialog
+					settings={settings}
+					setSettings={setSettings}
+					state={state}
+					setState={setState}
+					modelCatalog={modelCatalog}
+					credential={credential}
+					invoke={invoke}
+					onManageMemories={() =>
+						setMemoryPanel({ request: { kind: "manage" }, taskId: selected })
+					}
+				/>
 			)}
 			{prTaskId && state.tasks.find((task) => task.id === prTaskId) && (
 				<PrDialog
