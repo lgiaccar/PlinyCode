@@ -6,7 +6,8 @@ import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { BackgroundCommands } from "../src/commands";
 import { freshState, type Task } from "../src/contracts";
-import { stopTree, TaskManager } from "../src/manager";
+import { TaskManager } from "../src/manager";
+import { stopTree } from "../src/process-tree";
 import { DesktopStore } from "../src/store";
 
 async function until(check: () => boolean) {
