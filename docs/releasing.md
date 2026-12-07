@@ -332,18 +332,30 @@ Alternatively dispatch `desktop-test` with `previous-installer-run` set to a suc
 earlier run that still has its Windows installer artifact. This runs the Windows tests
 and the same upgrade check on a clean CI runner; normal PR checks do not depend on old artifacts.
 
-Download `PlinyCode-Desktop-Windows-x64` and `PlinyCode-Desktop-ubuntu-22.04-x64`
-from that successful run. Publish the EXE, DEB and AppImage, generate `SHA256SUMS`
-over those exact files, and attach `docs/desktop-install.md` as `INSTALL.md`.
-Also publish `latest.yml` from the Windows artifact and `latest-linux.yml` from the
-Ubuntu 22.04 artifact unchanged. They contain the version, filenames and SHA-512
-hashes consumed by the updater. Never pair metadata from one build with binaries
-from another. Verify every referenced hash and file before making the draft public.
-Tag the tested commit as `desktop-v<version>`. Create a draft GitHub release with
-the corresponding `apps/desktop/releases/<version>.md`, `--verify-tag` and
-`--latest=false`; validate its assets before publishing it, keeping `--latest=false`.
-Verify the editor's latest stable release remains unchanged. Follow the public
-repository information review above, including download links and About metadata.
+### Publishing is automatic
+
+To release Desktop, merge a PR to `stage` that bumps `apps/desktop/package.json` and adds
+`apps/desktop/releases/<version>.md`. When `desktop-test` passes on that push, the
+`desktop-release` workflow (`.github/workflows/desktop-release.yml`) publishes it from the
+installers that run built and tested; nothing is rebuilt. It:
+
+1. Accepts only a green `desktop-test` run for a push to `stage`, and checks out that run's commit.
+2. Does nothing when `desktop-v<version>` is already released, so later pushes without a version
+   bump are no-ops, and fails when the release notes file is missing.
+3. Downloads `PlinyCode-Desktop-Windows-x64` and `PlinyCode-Desktop-ubuntu-22.04-x64`, and checks
+   each EXE, DEB and AppImage against the size and SHA-512 in `latest.yml` / `latest-linux.yml`
+   from the same run. Metadata and binaries from different builds are never paired.
+4. Writes `SHA256SUMS` over those files, attaches `docs/desktop-install.md` as `INSTALL.md`,
+   and creates a draft release tagged `desktop-v<version>` at the tested commit with
+   `--latest=false`.
+5. Publishes the draft only if every asset uploaded, still with `--latest=false`, then checks that
+   the tag points at the tested commit and that the editor's latest release did not change.
+
+The logic is in `apps/desktop/scripts/release-assets.ts` (tested by `apps/desktop/tests/release.test.ts`).
+To publish from a specific earlier run, for example after fixing a failed publication, dispatch
+`desktop-release` with `run-id` set to that green `desktop-test` run. A failed publication leaves at
+most an unpublished draft; delete it before retrying. Afterwards, follow the public repository
+information review above, including download links and About metadata.
 
 Desktop 0.1.2+ discovers stable `desktop-v*` releases independently of the editor latest
 release. It checks automatically, downloads only on request, verifies SHA-512, and
