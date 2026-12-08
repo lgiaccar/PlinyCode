@@ -26,8 +26,8 @@ context inspection, delivery evidence and an attention inbox.
 ## What it is
 
 **Desktop preview:** download the Windows one-click installer or Ubuntu DEB/AppImage from
-[PlinyCode Desktop 0.1.23](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.23).
-Open **Terminal** in the chat header to inspect background commands, read their output, or stop a running command. The panel starts closed. **Tools → Suggest prompt** can suggest a first message in a new chat or a follow-up while the agent is working.
+[PlinyCode Desktop 0.1.24](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.24).
+This patch fixes cursor placement and large pastes in the composer, Unicode chat search, scheduling for chats that share a repository, and update download availability.
 Name a project, select its folders, and work across them in a single chat. Rename projects and add or remove folders in Project settings; existing chats keep their original folders. Multi-folder chats edit the selected folders directly. See the [multi-folder project guide](docs/desktop.md#multi-folder-projects). See [installation and in-app updates](docs/desktop-install.md).
 
 **Standalone CLI:** download the Windows x64 ZIP or Linux x64 tarball from

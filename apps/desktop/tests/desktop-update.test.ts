@@ -57,9 +57,12 @@ class Transport extends EventEmitter {
 	downloads = 0;
 	installs = 0;
 	failDownload = false;
+	eligible: boolean | null = true;
 	setFeedURL() {}
 	async checkForUpdates() {
-		return { updateInfo: info };
+		return this.eligible === null
+			? null
+			: { updateInfo: info, isUpdateAvailable: this.eligible };
 	}
 	async downloadUpdate() {
 		this.downloads++;
@@ -152,6 +155,38 @@ test("updates require separate download and install choices, block active work, 
 	expect(transport.installs).toBe(1);
 	updater.close();
 });
+test("a release declined by the updater clears the previous download offer", async () => {
+	const transport = new Transport();
+	const updater = new DesktopUpdate(
+		transport,
+		"0.1.1",
+		async () => ({ version: "0.1.2", url: "https://github.com/fixture/" }),
+		() => {},
+		() => false,
+		async () => {},
+	);
+	await updater.check();
+	expect(updater.status.phase).toBe("available");
+
+	// The transport still returns release metadata for a staged or incompatible update.
+	transport.eligible = false;
+	await updater.check();
+	expect(updater.status.phase).toBe("idle");
+	expect(updater.status.version).toBeUndefined();
+	await updater.download();
+	expect(transport.downloads).toBe(0);
+	transport.eligible = true;
+	await updater.check();
+	expect(updater.status.phase).toBe("available");
+
+	// An inactive transport, e.g. an extracted AppImage, returns null.
+	transport.eligible = null;
+	await updater.check();
+	expect(updater.status.phase).toBe("unsupported");
+	await updater.download();
+	expect(transport.downloads).toBe(0);
+});
+
 test("overlapping discovery is coalesced, offline checks recover and no release is a normal result", async () => {
 	let release!: () => void;
 	let calls = 0;

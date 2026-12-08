@@ -63,8 +63,16 @@ export function useCompactPaste(
 	return {
 		value: current.display,
 		blocks,
-		onChange: (value: string) => commit(applyDisplayChange(current, value)),
-		/** Returns true when the paste was compacted and the event handled. */
+		onChange: (value: string) =>
+			commit(
+				applyDisplayChange(
+					current,
+					value,
+					textarea.current?.selectionEnd,
+					maxLength,
+				),
+			),
+		/** Returns true when the paste was handled by the composer. */
 		onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => {
 			const { selectionStart, selectionEnd } = event.currentTarget;
 			const edit = pasteText(
@@ -73,9 +81,9 @@ export function useCompactPaste(
 				event.clipboardData.getData("text/plain"),
 				selectionStart,
 				selectionEnd,
+				maxLength,
 			);
-			// Over the send limit, the textarea's own paste and maxLength apply.
-			if (!edit || edit.draft.full.length > maxLength) return false;
+			if (!edit) return false;
 			event.preventDefault();
 			commit(edit, edit.sequence);
 			return true;
@@ -98,7 +106,16 @@ export function useCompactPaste(
 				copyRange(current, selectionStart, selectionEnd),
 			);
 			event.preventDefault();
-			commit(replaceRange(current, selectionStart, selectionEnd, ""));
+			commit(
+				replaceRange(
+					current,
+					selectionStart,
+					selectionEnd,
+					"",
+					current.blocks,
+					maxLength,
+				),
+			);
 		},
 		/** Shows the complete text in the composer; it stays the same draft. */
 		expand: () => setState({ context, draft: plainDraft(full), sequence }),

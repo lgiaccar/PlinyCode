@@ -65,7 +65,10 @@ const state: State = {
 			id: randomUUID(),
 			role: message % 2 ? "assistant" : "user",
 			at: message,
-			text: `Chat ${index}, message ${message}. Unicode 🌍.\n\n${"Saved conversation text. ".repeat(8)}`,
+			text:
+				index === 0 && message === 0
+					? "İstanbul 🌍 [Done.]"
+					: `Chat ${index}, message ${message}. Unicode 🌍.\n\n${"Saved conversation text. ".repeat(8)}`,
 		})),
 	})),
 };
@@ -114,6 +117,14 @@ try {
 		9600,
 	);
 	const loaded = performance.now();
+	await page.getByRole("button", { name: "History 0", exact: true }).click();
+	await page.keyboard.press("Control+f");
+	await page.getByRole("searchbox", { name: "Find in chat" }).fill("[done.]");
+	await page
+		.locator(".find-bar output")
+		.getByText("1 of 1", { exact: true })
+		.waitFor();
+	await page.keyboard.press("Escape");
 	for (let index = 0; index < 20; index++) {
 		await page.locator(".chat-link").nth(index).click();
 		await page.waitForFunction(

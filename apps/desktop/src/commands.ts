@@ -14,7 +14,7 @@ export class BackgroundCommands {
 		private state: State,
 		private runtime: string,
 		private worker: string,
-		private changed: () => void,
+		private changed: (change: "output" | "state") => void,
 		private kill: (child: ChildProcessWithoutNullStreams) => Promise<void>,
 	) {}
 	get(taskId: string, id: string) {
@@ -65,7 +65,7 @@ export class BackgroundCommands {
 				record.exitCode = event.exitCode;
 				void this.kill(child);
 			}
-			this.changed();
+			this.changed("output");
 		});
 		const closed = new Promise<void>((accept) => {
 			child.once("error", () => {
@@ -81,7 +81,7 @@ export class BackgroundCommands {
 							: "failed";
 				this.stopping.delete(record.id);
 				this.children.delete(record.id);
-				this.changed();
+				this.changed("state");
 				accept();
 			});
 		});
@@ -89,7 +89,7 @@ export class BackgroundCommands {
 		child.stdin.write(
 			`${JSON.stringify({ command, cwd: task.cwd, secrets })}\n`,
 		);
-		this.changed();
+		this.changed("state");
 		return record;
 	}
 	async stop(taskId: string, id: string) {
@@ -101,7 +101,7 @@ export class BackgroundCommands {
 			await this.kill(running.child);
 			await running.closed;
 		}
-		this.changed();
+		this.changed("state");
 		return record;
 	}
 	async stopTask(id: string) {

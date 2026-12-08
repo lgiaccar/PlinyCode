@@ -75,9 +75,9 @@ export class TaskManager {
 			store.state,
 			runtime,
 			join(dirname(worker), "command-worker.js"),
-			() => {
-				this.streamed();
-				this.drain();
+			(change) => {
+				if (change === "output") this.streamed();
+				else this.drain();
 			},
 			stopTree,
 		);
@@ -692,9 +692,11 @@ export class TaskManager {
 						),
 					);
 				else task.cwd = await realpath(taskFolders(task, project)[0]);
+				run.folders = taskFolders(task, project);
+				// The new worktree no longer holds its source folder's lease.
+				if (task.worktree && this.queue.size) this.drain();
 			}
 			run.folder = task.cwd ?? project.path;
-			run.folders = taskFolders(task, project);
 			for (const folder of run.folders) {
 				const canonical = await realpath(folder);
 				if (canonical !== folder || !(await stat(canonical)).isDirectory())

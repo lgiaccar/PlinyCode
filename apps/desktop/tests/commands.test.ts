@@ -98,6 +98,40 @@ test("a lost host pipe stops a command worker and its shell descendant", async (
 	}
 }, 25_000);
 
+test("a burst of background command output is saved in batches", async () => {
+	const scratch = resolve(import.meta.dir, "../../../ai_output");
+	await mkdir(scratch, { recursive: true });
+	const directory = await mkdtemp(join(scratch, "desktop-command-output-"));
+	await writeFile(
+		join(directory, "command-worker.js"),
+		`process.stdout.write((JSON.stringify({ text: "line\\n" }) + "\\n").repeat(64)
+			+ JSON.stringify({ done: true, exitCode: 0 }) + "\\n");`,
+	);
+	const store = new DesktopStore(join(directory, "state.json"));
+	let updates = 0;
+	const manager = new TaskManager(
+		store,
+		directory,
+		process.execPath,
+		join(directory, "worker.js"),
+		() => updates++,
+	);
+	try {
+		const project = await manager.addProject(directory);
+		const task = manager.createTask(project.id);
+		task.cwd = directory;
+		updates = 0;
+		const command = manager.commands.start(task, "print fixture lines", []);
+		await until(() => command.status === "completed");
+		expect(updates).toBeLessThan(10);
+		const saved = new DesktopStore(store.file).state.commands?.[0];
+		expect(saved?.output).toBe("line\n".repeat(64));
+		expect(saved?.status).toBe("completed");
+	} finally {
+		await manager.close();
+	}
+}, 30_000);
+
 test("background folder lease blocks other chats but permits its own follow-up", async () => {
 	const scratch = resolve(import.meta.dir, "../../../ai_output");
 	await mkdir(scratch, { recursive: true });

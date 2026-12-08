@@ -25,7 +25,10 @@ export interface UpdateTransport {
 	disableDifferentialDownload: boolean;
 	on(event: string, listener: (...args: any[]) => void): unknown;
 	setFeedURL(options: { provider: "generic"; url: string }): void;
-	checkForUpdates(): Promise<{ updateInfo: UpdateInfo } | null>;
+	checkForUpdates(): Promise<{
+		isUpdateAvailable: boolean;
+		updateInfo: UpdateInfo;
+	} | null>;
 	downloadUpdate(): Promise<string[]>;
 	quitAndInstall(silent?: boolean, restart?: boolean): void;
 }
@@ -197,12 +200,22 @@ export class DesktopUpdate {
 			}
 			this.transport.setFeedURL({ provider: "generic", url: release.url });
 			const result = await this.transport.checkForUpdates();
-			if (
-				!result ||
-				!newer(result.updateInfo.version, this.status.currentVersion)
-			)
+			if (!result) {
+				this.transport = undefined;
+				this.close();
+				this.publish({ phase: "unsupported" });
+				return;
+			}
+			if (!newer(result.updateInfo.version, this.status.currentVersion))
 				throw new Error("Invalid update version.");
 			validateUpdate(result.updateInfo, release.version);
+			if (!result.isUpdateAvailable) {
+				this.publish({
+					phase: "idle",
+					message: "No update is available for this installation.",
+				});
+				return;
+			}
 			this.publish({ phase: "available", version: release.version });
 		} catch {
 			this.publish({

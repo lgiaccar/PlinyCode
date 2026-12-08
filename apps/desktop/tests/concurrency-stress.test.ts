@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { git } from "../src/git";
 import { TaskManager } from "../src/manager";
 import { DesktopStore } from "../src/store";
 
@@ -92,6 +93,39 @@ test("explicitly named projects sharing folders remain separate", async () => {
 			"Second workspace",
 		]);
 		expect(manager.store.state.projects).toHaveLength(2);
+	} finally {
+		await manager.close();
+	}
+}, 30000);
+
+test("a prepared worktree releases its source folder for a waiting chat", async () => {
+	const { directory, manager } = await fixture();
+	try {
+		const source = join(directory, "source");
+		await mkdir(source);
+		await git(source, ["init", "-b", "main"]);
+		await git(source, [
+			"-c",
+			"user.name=Fixture",
+			"-c",
+			"user.email=fixture@example.invalid",
+			"commit",
+			"--allow-empty",
+			"-m",
+			"fixture",
+		]);
+		const project = await manager.addProject(source);
+		const isolated = manager.createTask(project.id, true);
+		const ordinary = manager.createTask(project.id, false);
+		manager.send(isolated.id, "hold the worktree");
+		manager.send(ordinary.id, "use the source folder");
+		expect(ordinary.status).toBe("queued");
+		await until(() => !!manager.running.get(isolated.id)?.ready);
+		expect(isolated.cwd).not.toBe(source);
+		expect(ordinary.status).not.toBe("queued");
+		await until(() => !!manager.running.get(ordinary.id)?.ready);
+		expect(ordinary.cwd).toBe(source);
+		expect(isolated.status).toBe("running");
 	} finally {
 		await manager.close();
 	}
