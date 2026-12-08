@@ -1135,7 +1135,18 @@ try {
 		await page.waitForFunction(
 			() => document.querySelector(".badge")?.textContent === "completed",
 		);
-		await page.locator(".command-panel summary").click();
+		const terminalToggle = page.getByRole("button", {
+			name: "Terminal",
+			exact: true,
+		});
+		const terminal = page.getByRole("region", {
+			name: "Terminal",
+			exact: true,
+		});
+		assert.equal(await terminalToggle.getAttribute("aria-expanded"), "false");
+		assert.equal(await terminal.count(), 0);
+		await terminalToggle.click();
+		await terminal.locator("summary").click();
 		await page
 			.getByRole("button", { name: "Stop command", exact: true })
 			.waitFor();
@@ -1160,8 +1171,18 @@ try {
 				.querySelector(".command-panel summary")
 				?.textContent?.includes("stopped"),
 		);
+		await terminalToggle.click();
+		assert.equal(await terminal.count(), 0);
+		await terminalToggle.click();
+		await terminal.getByText(/Command · stopped/).waitFor();
+		await page.locator(".chat-link:not(.selected)").first().click();
+		assert.equal(await terminal.count(), 0);
+		await terminalToggle.click();
+		await terminal.getByText("No background commands in this chat.").waitFor();
+		await page.locator(`#chat-title-${conversationId}`).click();
+		assert.equal(await terminal.count(), 0);
 		console.log(
-			"PASS: background command survives follow-up turns and stops independently",
+			"PASS: per-chat Terminal stays hidden until opened, preserves output, and stops a background command independently",
 		);
 		reply = {
 			name: "spawn_agent",

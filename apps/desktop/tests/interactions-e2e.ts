@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron } from "playwright";
+import { openComposerPanel } from "./fixtures/composer.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const scratch = resolve(root, "../../ai_output");
@@ -28,6 +29,7 @@ function chunk(
 	);
 	if (done) output.end("data: [DONE]\n\n");
 }
+let suggestionsRequested = 0;
 const server = createServer(async (request, output) => {
 	let text = "";
 	for await (const part of request) text += part.toString();
@@ -39,6 +41,7 @@ const server = createServer(async (request, output) => {
 			"Suggest up to three distinct useful next messages",
 		)
 	) {
+		suggestionsRequested++;
 		chunk(output, JSON.stringify(["Review the changes."]));
 		chunk(output, "", true);
 	} else requests.push({ body, output });
@@ -85,6 +88,17 @@ try {
 		.getByRole("button", { name: "Create project", exact: true })
 		.click();
 	let composer = page.getByRole("textbox", { name: "Message PlinyCode" });
+	await openComposerPanel(page, "Composer tools");
+	const suggestPrompt = page.getByRole("button", {
+		name: "Suggest prompt",
+		exact: true,
+	});
+	assert.equal(suggestionsRequested, 0);
+	await suggestPrompt.click();
+	await page.getByPlaceholder("Review the changes.").waitFor();
+	await composer.press("Tab");
+	assert.equal(await composer.inputValue(), "Review the changes.");
+	assert.equal(requests.length, 0);
 	const preference = "I prefer short commit summaries.";
 	await composer.fill(`/remember ${preference}`);
 	await composer.press("Enter");
@@ -96,6 +110,13 @@ try {
 	await page.getByRole("button", { name: /^Send/ }).click();
 	await until(() => requests.length === 1);
 	assert.ok(JSON.stringify(requests[0].body.messages).includes(preference));
+	assert.equal(suggestionsRequested, 1);
+	await suggestPrompt.click();
+	await page.getByPlaceholder("Review the changes.").waitFor();
+	await composer.press("Escape");
+	assert.equal(await composer.inputValue(), "");
+	assert.equal(requests.length, 1);
+	await page.getByRole("button", { name: "Composer tools" }).click();
 	const thinking = page.locator("details.thinking");
 	const reasoning = "Checking the fixture [REDACTED] before replying.";
 	chunk(requests[0].output, {

@@ -29,9 +29,9 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 ## Desktop preview
 
-Paste screenshots for the model to see, search every chat with Ctrl+K, and get a notification when a background chat finishes or needs you. Code blocks are highlighted and have a Copy button.
+Open **Terminal** in the chat header to inspect background commands, read their output, or stop a running command. The panel starts closed. **Tools → Suggest prompt** can suggest a first message in a new chat or a follow-up while the agent is working.
 
-[PlinyCode Desktop 0.1.22](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.22) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.22/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.23](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.23) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.23/docs/desktop-install.md)
 
 ## Features
 

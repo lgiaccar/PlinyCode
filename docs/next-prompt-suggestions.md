@@ -8,11 +8,12 @@ Up to three choices appear one at a time as gray placeholder text when the compo
 - Press **Tab** to copy the selected suggestion into the draft. It remains editable; **Enter** sends it.
 - Press **Esc**, type your own prompt, or switch chats to dismiss it. Modified arrow/Tab keys and IME input retain their usual behavior.
 - The prompt wand shows **Suggest prompt** when the composer is empty and **Generate alternatives** when choices are visible.
-  Click it to request fresh suggestions, including after dismissing them. With a draft, it remains **Improve prompt**.
+  Click it to request fresh suggestions, including after dismissing them. In Desktop, open **Tools → Suggest prompt**
+  for a first message in a new chat or a follow-up during a run or after it stops. With a draft, choose **Improve prompt**.
 - **Generating…**, **No useful follow-up found.**, and **Couldn’t generate—retry.** distinguish a pending request,
   a deliberate lack of useful next steps, and a failure. The button is disabled while generating; it can retry afterward.
-- Suggestions never replace a draft, attachments or quoted context. They do not appear during a running,
-  cancelled or failed turn. Late responses are discarded when you edit or leave the chat.
+- Suggestions never replace a draft, attachments or quoted context. Automatic suggestions appear only after a completed reply.
+  Late responses are discarded when you edit or leave the chat.
 
 Suggestions use one separate, tool-free request through Pliny for all choices, with bounded recent user and
 assistant text (up to six messages, 2,000 characters each). Tool results and attached file contents are excluded.

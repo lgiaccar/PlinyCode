@@ -199,14 +199,18 @@ export const freshState = (): State => ({
 });
 export const active = (task: Task) =>
 	["preparing", "queued", "running", "needs_input"].includes(task.status);
-export function completedAnswerId(task?: Task): string | undefined {
-	if (task?.status !== "completed") return;
+export function nextPromptTurn(task: Task) {
 	for (let i = task.messages.length - 1; i >= 0; i--) {
 		const message = task.messages[i];
-		if (message.role === "user") break;
-		if (message.role === "assistant")
-			return message.text.trim() ? message.id : undefined;
+		if (message.role === "user") return { id: message.id, completed: false };
+		if (
+			task.status === "completed" &&
+			message.role === "assistant" &&
+			message.text.trim()
+		)
+			return { id: message.id, completed: true };
 	}
+	return { id: task.id, completed: false };
 }
 export const maxTaskTitleLength = 200;
 export const actionSchema = z.discriminatedUnion("type", [

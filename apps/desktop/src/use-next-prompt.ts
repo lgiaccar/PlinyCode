@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export function useNextPrompt(
 	key: string | undefined,
 	blocked: boolean,
+	automatic: boolean,
 	request: (force: boolean) => Promise<NextPromptResult>,
 	browsingHistory: boolean,
 ) {
@@ -56,12 +57,12 @@ export function useNextPrompt(
 		[key, blocked, request],
 	);
 	useEffect(() => {
-		void generate(false);
+		if (automatic) void generate(false);
 		return () => {
 			current.current.revision++;
 			pending.current = undefined;
 		};
-	}, [generate]);
+	}, [generate, automatic]);
 	const visible =
 		key &&
 		!blocked &&

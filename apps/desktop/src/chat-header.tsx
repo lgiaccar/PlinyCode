@@ -7,6 +7,8 @@ export function ChatHeader({
 	task,
 	project,
 	busy,
+	terminalOpen,
+	onToggleTerminal,
 	invoke,
 	onReview,
 	onCreatePr,
@@ -14,6 +16,8 @@ export function ChatHeader({
 	task: Task;
 	project?: Project;
 	busy: boolean;
+	terminalOpen: boolean;
+	onToggleTerminal: () => void;
 	invoke: (action: Action) => Promise<boolean>;
 	onReview: () => void;
 	onCreatePr: () => void;
@@ -67,6 +71,14 @@ export function ChatHeader({
 							Open folder ↗
 						</button>
 					)}
+					<button
+						type="button"
+						aria-expanded={terminalOpen}
+						aria-controls={terminalOpen ? "command-terminal" : undefined}
+						onClick={onToggleTerminal}
+					>
+						Terminal
+					</button>
 					<button type="button" onClick={onReview}>
 						Review diff
 					</button>
