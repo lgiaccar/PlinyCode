@@ -77,3 +77,11 @@ test("find lists every occurrence in each text node, case-insensitively", () => 
 	expect(findInText([{ data: "aaaa" }], "aa")).toHaveLength(2);
 	expect(findInText(nodes, "")).toEqual([]);
 });
+
+test("find returns original DOM offsets for literal text after Unicode characters", () => {
+	const node = { data: "İstanbul 🌍 [Done.]" };
+	const matches = findInText([node], "[done.]");
+	expect(matches).toEqual([
+		{ node, start: node.data.indexOf("["), end: node.data.length },
+	]);
+});

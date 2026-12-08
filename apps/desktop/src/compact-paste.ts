@@ -84,13 +84,17 @@ export function replaceRange(
 	end: number,
 	text: string,
 	blocks = draft.blocks,
+	maxLength = Infinity,
 ): CompactEdit {
 	const range = widenSelection(draft, start, end);
 	const display =
 		draft.display.slice(0, range.start) + text + draft.display.slice(range.end);
+	const full = expandDisplay(display, blocks);
+	if (full.length > maxLength && full.length >= draft.full.length)
+		return { draft, cursor: start };
 	// Removed blocks are kept so native undo can bring a placeholder back.
 	return {
-		draft: { full: expandDisplay(display, blocks), display, blocks },
+		draft: { full, display, blocks },
 		cursor: range.start + text.length,
 	};
 }
@@ -99,22 +103,30 @@ export function replaceRange(
 export function applyDisplayChange(
 	draft: CompactDraft,
 	value: string,
+	caret = value.length,
+	maxLength = Infinity,
 ): CompactEdit {
 	const old = draft.display;
+	// Equal characters on both sides can describe several edits. Anchor the
+	// unchanged suffix at the browser's caret before comparing the prefix.
+	const suffix = value.slice(caret);
+	const suffixLength = old.endsWith(suffix) ? suffix.length : 0;
+	let end = old.length - suffixLength;
+	let newEnd = value.length - suffixLength;
 	let start = 0;
-	while (
-		start < value.length &&
-		start < old.length &&
-		value[start] === old[start]
-	)
-		start++;
-	let end = old.length;
-	let newEnd = value.length;
+	while (start < newEnd && start < end && value[start] === old[start]) start++;
 	while (end > start && newEnd > start && old[end - 1] === value[newEnd - 1]) {
 		end--;
 		newEnd--;
 	}
-	return replaceRange(draft, start, end, value.slice(start, newEnd));
+	return replaceRange(
+		draft,
+		start,
+		end,
+		value.slice(start, newEnd),
+		draft.blocks,
+		maxLength,
+	);
 }
 
 export function copyRange(
@@ -129,14 +141,37 @@ export function copyRange(
 	);
 }
 
-/** Returns undefined for short text, which the textarea pastes normally. */
+/** Leaves short, in-budget pastes to the textarea. */
 export function pasteText(
 	draft: CompactDraft,
 	sequence: number,
 	text: string,
 	start: number,
 	end: number,
+	maxLength = Infinity,
 ): (CompactEdit & { sequence: number }) | undefined {
+	if (draft.full.length + text.length > maxLength) {
+		const selectedLength = copyRange(draft, start, end).length;
+		const available = Math.max(
+			0,
+			maxLength - draft.full.length + selectedLength,
+		);
+		if (text.length > available) {
+			// A JavaScript character limit counts UTF-16 code units.
+			text = text.slice(0, available).replace(/[\uD800-\uDBFF]$/u, "");
+			if (!isLongPaste(text)) {
+				const edit = replaceRange(
+					draft,
+					start,
+					end,
+					text,
+					draft.blocks,
+					maxLength,
+				);
+				return { ...edit, sequence };
+			}
+		}
+	}
 	if (!isLongPaste(text)) return undefined;
 	let id = sequence;
 	let label: string;
@@ -145,10 +180,14 @@ export function pasteText(
 		label = `[Pasted text #${id}: ${wordCount(text).toLocaleString("en-US")} words]`;
 	} while (draft.display.includes(label) || text.includes(label));
 	return {
-		...replaceRange(draft, start, end, label, [
-			...draft.blocks,
-			{ label, text },
-		]),
+		...replaceRange(
+			draft,
+			start,
+			end,
+			label,
+			[...draft.blocks, { label, text }],
+			maxLength,
+		),
 		sequence: id,
 	};
 }

@@ -1,6 +1,6 @@
 {
 	"name": "@plinycode/desktop",
-	"version": "0.1.23",
+	"version": "0.1.24",
 	"private": true,
 	"type": "module",
 	"main": "dist/main.cjs",
@@ -106,7 +106,7 @@
 		},
 		"publish": {
 			"provider": "generic",
-			"url": "https://github.com/lgiaccar/PlinyCode/releases/download/desktop-v0.1.23/"
+			"url": "https://github.com/lgiaccar/PlinyCode/releases/download/desktop-v0.1.24/"
 		},
 		"linux": {
 			"target": [

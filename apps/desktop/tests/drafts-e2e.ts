@@ -39,6 +39,24 @@ try {
 		.getByRole("button", { name: "Create project", exact: true })
 		.click();
 	const composer = page.getByRole("textbox", { name: "Message PlinyCode" });
+	await composer.fill("aaa");
+	await composer.press("Home");
+	await composer.press("a");
+	await composer.press("b");
+	assert.equal(await composer.inputValue(), "abaaa");
+	await composer.fill("");
+	await composer.evaluate((textarea) => {
+		const clipboard = new DataTransfer();
+		clipboard.setData("text/plain", "x".repeat(200_000));
+		textarea.dispatchEvent(
+			new ClipboardEvent("paste", { bubbles: true, clipboardData: clipboard }),
+		);
+	});
+	const atLimit = await composer.inputValue();
+	assert.match(atLimit, /Pasted text #1/);
+	await composer.press("End");
+	await composer.press("x");
+	assert.equal(await composer.inputValue(), atLimit);
 	await composer.fill("Draft A\nKeep my details.");
 	await page.getByTitle("New chat in project").click();
 	await page.waitForFunction(

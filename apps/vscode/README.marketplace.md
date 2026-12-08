@@ -31,7 +31,7 @@ See the [0.3.0 release notes](https://github.com/lgiaccar/PlinyCode/releases/tag
 
 Open **Terminal** in the chat header to inspect background commands, read their output, or stop a running command. The panel starts closed. **Tools → Suggest prompt** can suggest a first message in a new chat or a follow-up while the agent is working.
 
-[PlinyCode Desktop 0.1.23](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.23) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.23/docs/desktop-install.md)
+[PlinyCode Desktop 0.1.24](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.24) supports projects with multiple folders, with one chat working across them. Chats edit the selected folders directly by default. [Desktop installation](https://github.com/lgiaccar/PlinyCode/blob/desktop-v0.1.24/docs/desktop-install.md)
 
 ## Features
 

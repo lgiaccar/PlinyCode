@@ -82,17 +82,19 @@ export function findInText<T extends { data: string }>(
 	nodes: T[],
 	query: string,
 ) {
-	const needle = query.toLocaleLowerCase();
 	const found: TextMatch<T>[] = [];
-	if (!needle) return found;
+	if (!query) return found;
+	// Match the original text so indices remain valid DOM Range offsets even
+	// when lowercasing a character would change its UTF-16 length (e.g. İ).
+	const literal = new RegExp(
+		query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+		"giu",
+	);
 	for (const node of nodes) {
-		const text = node.data.toLocaleLowerCase();
-		for (
-			let at = text.indexOf(needle);
-			at >= 0;
-			at = text.indexOf(needle, at + needle.length)
-		)
-			found.push({ node, start: at, end: at + needle.length });
+		for (const match of node.data.matchAll(literal)) {
+			const start = match.index;
+			found.push({ node, start, end: start + match[0].length });
+		}
 	}
 	return found;
 }
