@@ -15,9 +15,9 @@ import { ContextControls } from "./context-controls";
 import {
 	type Action,
 	active,
-	completedAnswerId,
 	freshState,
 	maxPromptLength,
+	nextPromptTurn,
 	type Project,
 	type Settings,
 	type State,
@@ -100,6 +100,7 @@ function App() {
 		maxPromptLength,
 	);
 	const scroll = useChatScroll(selected);
+	const [terminalTaskId, setTerminalTaskId] = useState<string>();
 	const [finding, setFinding] = useState(false);
 	const [searchFocus, setSearchFocus] = useState(0);
 	function openChat(chat: Task) {
@@ -187,28 +188,27 @@ function App() {
 		}
 	}, [inputJump, task?.id, task?.input?.id, reveal]);
 	const busy = task && active(task);
-	const completedMessageId = completedAnswerId(task);
+	const turn = task && nextPromptTurn(task);
+	const turnId = turn?.id;
 	const suggestionKey =
-		draft.ready && completedMessageId && task
-			? `${task.id}:${completedMessageId}`
-			: undefined;
+		draft.ready && turnId && task ? `${task.id}:${turnId}` : undefined;
 	const requestSuggestion = useCallback(
 		async (force: boolean): Promise<NextPromptResult> => {
-			if (!selected || !completedMessageId)
-				return { status: "error", prompts: [] };
+			if (!selected || !turnId) return { status: "error", prompts: [] };
 			const result = await window.plinycode.invoke({
 				type: "suggestNextPrompt",
 				force,
 				id: selected,
-				messageId: completedMessageId,
+				messageId: turnId,
 			});
 			return result.suggestedPrompt ?? { status: "error", prompts: [] };
 		},
-		[selected, completedMessageId],
+		[selected, turnId],
 	);
 	const suggestion = useNextPrompt(
 		suggestionKey,
-		(!!prompt && !draft.recalling) || !!draft.files.length || !!busy,
+		(!!prompt && !draft.recalling) || !!draft.files.length,
+		!!turn?.completed,
 		requestSuggestion,
 		draft.recalling,
 	);
@@ -339,6 +339,12 @@ function App() {
 							project={project}
 							busy={!!busy}
 							invoke={invoke}
+							terminalOpen={terminalTaskId === task.id}
+							onToggleTerminal={() =>
+								setTerminalTaskId((id) =>
+									id === task.id ? undefined : task.id,
+								)
+							}
 							onReview={() => setReviewTaskId(task.id)}
 							onCreatePr={() => setPrTaskId(task.id)}
 						/>
@@ -375,7 +381,9 @@ function App() {
 								Jump to latest
 							</button>
 						)}
-						<CommandPanel state={state} task={task} invoke={invoke} />
+						{terminalTaskId === task.id && (
+							<CommandPanel state={state} task={task} invoke={invoke} />
+						)}
 						<div className="composer-area">
 							<PendingMessages
 								task={task}
@@ -431,9 +439,10 @@ function App() {
 									aria-label="Message PlinyCode"
 									maxLength={maxPromptLength}
 									placeholder={
-										busy
+										suggestion.text ||
+										(busy
 											? "Correct this task or queue a follow-up…"
-											: suggestion.text || "Message PlinyCode…"
+											: "Message PlinyCode…")
 									}
 									value={compactPaste.value}
 									disabled={!draft.ready}

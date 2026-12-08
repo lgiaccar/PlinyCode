@@ -3,7 +3,7 @@ import {
 	type NextPromptResult,
 	NextPromptSuggestions,
 } from "@plinycode/shared";
-import { completedAnswerId, type Task } from "./contracts";
+import { nextPromptTurn, type Task } from "./contracts";
 import { IMPROVE_MODEL } from "./prompt-improver";
 
 const suggestionTimeoutMs = 20_000;
@@ -20,7 +20,8 @@ export class DesktopNextPrompt {
 		apiKey: string,
 		force = false,
 	): Promise<NextPromptResult> {
-		if (completedAnswerId(task) !== messageId || !apiKey)
+		const turn = nextPromptTurn(task);
+		if (turn.id !== messageId || (!turn.completed && !force) || !apiKey)
 			return { status: "error", prompts: [] };
 		const turns = task.messages
 			.filter(
@@ -68,7 +69,7 @@ export class DesktopNextPrompt {
 					handler?.abort?.();
 				}
 			},
-			{ force, timeoutMs: suggestionTimeoutMs },
+			{ force, timeoutMs: suggestionTimeoutMs, completedTurn: turn.completed },
 		);
 	}
 }

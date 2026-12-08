@@ -3,7 +3,7 @@ import type { ApiHandler } from "@plinycode/llms";
 import type { Task } from "../src/contracts";
 import { DesktopNextPrompt } from "../src/next-prompt";
 
-test("only completed matching turns can request a tool-free suggestion", async () => {
+test("automatic suggestions require a completed reply and manual suggestions use the current turn", async () => {
 	const requests: unknown[][] = [];
 	const service = new DesktopNextPrompt(
 		async () =>
@@ -68,4 +68,27 @@ test("only completed matching turns can request a tool-free suggestion", async (
 	});
 	expect(requests).toHaveLength(3);
 	expect(JSON.stringify(requests)).not.toContain("Reading tests");
+
+	for (const status of [
+		"running",
+		"failed",
+		"cancelled",
+		"needs_input",
+		"interrupted",
+	] as const) {
+		const unfinished = { ...task, status };
+		expect(await service.suggest(unfinished, "answer", "key", true)).toEqual({
+			status: "error",
+			prompts: [],
+		});
+		expect(
+			(await service.suggest(unfinished, "follow-up", "key", true)).status,
+		).toBe("ready");
+	}
+	const fresh = { ...task, status: "idle" as const, messages: [] };
+	expect((await service.suggest(fresh, fresh.id, "key")).status).toBe("error");
+	expect((await service.suggest(fresh, fresh.id, "key", true)).status).toBe(
+		"ready",
+	);
+	expect(requests.at(-1)?.[0]).toContain("new chat");
 });

@@ -127,21 +127,21 @@ Open **Settings → Memory → Manage memories** to add, edit or remove entries.
 
 ## Windows one-click installer
 
-Download `PlinyCode-Desktop-Setup-0.1.22-x64.exe` from the
-[Desktop 0.1.22 release](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.22) and open it.
+Download `PlinyCode-Desktop-Setup-0.1.23-x64.exe` from the
+[Desktop 0.1.23 release](https://github.com/lgiaccar/PlinyCode/releases/tag/desktop-v0.1.23) and open it.
 It installs for the current user without administrator rights, creates desktop
 and Start menu shortcuts, and launches PlinyCode when installation finishes.
 Electron and Bun are bundled; users do not need to install Node or Bun.
 
 This preview is unsigned, so Windows may display an unknown-publisher or
-SmartScreen warning. Desktop 0.1.22 checks for updates automatically and offers
+SmartScreen warning. Desktop 0.1.23 checks for updates automatically and offers
 **Download** and **Install and restart** in the sidebar. Installation waits until
 running tasks, background commands and PR operations have stopped. Checks can be
 disabled in Settings. Versions 0.1.0 and 0.1.1 need one manual upgrade to receive
 the updater. The [download and upgrade guide](desktop-install.md) explains the
 Windows, DEB and AppImage flows and how saved data is preserved.
 On first launch, configure a Pliny API key in Settings (or reuse CLI credentials).
-Git is still required for Git worktrees and PR publishing. Desktop 0.1.22 includes
+Git is still required for Git worktrees and PR publishing. Desktop 0.1.23 includes
 the right-side browser described below; existing Chrome/Edge sessions use the companion setup.
 
 Uninstall through Windows **Installed apps**. Conversation history and credentials
@@ -165,15 +165,15 @@ bundled worker runtime matches the host:
 bun -F @plinycode/desktop package:linux
 ```
 
-Install the Debian package with `sudo apt install ./PlinyCode-Desktop-0.1.22-x64.deb`;
+Install the Debian package with `sudo apt install ./PlinyCode-Desktop-0.1.23-x64.deb`;
 launch **PlinyCode Desktop** from the applications menu or run `plinycode-desktop`.
 Remove it with `sudo apt remove plinycode-desktop`. History remains under
 `~/.config/PlinyCode/desktop` (or your XDG configuration directory).
 
-For a portable installation, make `PlinyCode-Desktop-0.1.22-x64.AppImage` executable
+For a portable installation, make `PlinyCode-Desktop-0.1.23-x64.AppImage` executable
 and run it. The pinned AppImage runtime supports extraction on hosts where FUSE
 mounting is unavailable; use
-`APPIMAGE_EXTRACT_AND_RUN=1 ./PlinyCode-Desktop-0.1.22-x64.AppImage`.
+`APPIMAGE_EXTRACT_AND_RUN=1 ./PlinyCode-Desktop-0.1.23-x64.AppImage`.
 Ubuntu 24.04 AppArmor policy may require an administrator to allow user namespaces
 for the AppImage; prefer the installed Debian package. Do not disable the Chromium
 sandbox as a workaround.
@@ -324,7 +324,9 @@ commands must finish or stop before a project can be deleted.
 - Use delegation with configurable concurrency/depth, independent FreeAuto
   routing state, saved child transcripts, live tool activity and token totals.
 - Start managed background commands through the agent. Commands continue across
-  follow-up turns; expand their panel to read recent output or stop a command.
+  follow-up turns. Open **Terminal** in the chat header to see this chat’s command
+  history, then expand a command to read its output or stop it while it runs.
+  The panel starts closed and stays closed when a command finishes or fails.
   Output is capped at 100,000 characters per command. Another task using the same
   ordinary folder waits until these commands stop. Cancel/exit stops them too.
 - Configure, edit, enable, test and remove stdio, HTTP and SSE MCP servers in
@@ -522,7 +524,10 @@ interactive folder picker. Neither setting is required for ordinary use.
 
 ## Suggested next prompts
 
-After a completed turn, an empty composer can show a gray, context-aware follow-up.
+Choose **Tools → Suggest prompt** in an empty composer for ideas about how to
+start a new chat or continue an existing one. You can ask for suggestions while
+the agent is working or after it stops. After a completed reply, suggestions
+can also appear automatically as gray placeholder text.
 Press **Left** or **Right** to browse the suggestions and **Tab** to put one in
 the draft. **Escape** dismisses the suggestions. To reuse a prompt you sent in
 this chat, press **Up** in the empty composer. **Up** moves to older prompts and
